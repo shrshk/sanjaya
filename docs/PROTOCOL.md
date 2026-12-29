@@ -1,0 +1,66 @@
+# Hinge protocol, version 0
+
+One connection between a host (the Mac) and a client (the phone or iPad). The bytes are the same whether the connection
+is plain (debug builds in phases 2 and 3) or TLS 1.3 (from phase 4).
+
+## Framing
+
+Every message is a 5-byte header and a payload.
+
+| Bytes | Field | Type |
+|---|---|---|
+| 0-3 | Payload length, header not counted | `u32` |
+| 4 | Message type | `u8` |
+| 5... | Payload | |
+
+- Integers and floats are big-endian. `f32` is IEEE 754.
+- A length over the limit closes the connection before any payload is read: 8 MiB for `videoFrame`, 64 KiB for
+  everything else.
+- A receiver skips a type it does not know, and ignores extra bytes after the fields it knows. A payload that is too
+  short closes the connection.
+- Times are `u64` nanoseconds on the sender's own monotonic clock. They only mean something to the other side after the
+  clock offset from `ping` and `pong` is applied.
+
+## Messages
+
+| Type | Name | From | Payload |
+|---|---|---|---|
+| `0x01` | `hello` | both | version `u16`, role `u8` (0 host, 1 client), name length `u8`, name UTF-8 |
+| `0x02` | `bye` | both | reason `u8` |
+| `0x03` | `ping` | both | id `u32`, sent `u64` |
+| `0x04` | `pong` | both | id `u32`, the ping's sent time `u64`, received `u64`, replied `u64` |
+| `0x10` | `videoConfig` | host | stream `u32`, codec `u8` (1 H.264, 2 HEVC), width `u16`, height `u16`, fps `u8`, set count `u8`, then for each parameter set: length `u16`, bytes |
+| `0x11` | `videoFrame` | host | stream `u32`, frame `u32`, captured `u64`, flags `u8` (bit 0 keyframe), then the NAL units |
+| `0x12` | `keyframeRequest` | client | reason `u8` (0 start, 1 decode error, 2 reconnect, 3 foreground) |
+| `0x20` | `key` | client | usage `u16`, state `u8` (0 up, 1 down) |
+| `0x21` | `pointerMove` | client | dx `f32`, dy `f32` |
+| `0x22` | `button` | client | button `u8` (0 left, 1 right, 2 middle), state `u8` (0 up, 1 down), click count `u8` |
+| `0x23` | `scroll` | client | dx `f32`, dy `f32`, phase `u8` (0 began, 1 changed, 2 ended, 3 cancelled) |
+| `0x24` | `text` | client | UTF-8, 4096 bytes at most |
+
+`0x40` to `0x4F` are kept for pairing (phase 4). A host closes the connection when a client sends a host-only message,
+and the other way round.
+
+## Rules
+
+**Session.** Each side sends `hello` first and nothing else until it has the other's. The lower of the two versions is
+used; a side that cannot speak it sends `bye` with reason 1. `bye` reasons: 0 user ended it, 1 version, 2 host going to
+sleep, 3 another client took over, 4 protocol error.
+
+**Video.** `videoConfig` comes before the first frame and again whenever the codec, size or parameter sets change, with
+a new stream number. The next frame is then a keyframe. NAL units keep the encoder's own form: a 4-byte length, then the
+unit. There are no start codes. Frame numbers rise by one for each frame sent, and a frame the host dropped before
+encoding uses no number. The client drops frames whose stream number is not the current one.
+
+**Keys.** `usage` is a USB HID keyboard usage (page 0x07), so the message names a physical key and the Mac's own layout
+decides the character. Modifiers are keys like any other (0xE0 to 0xE7). `fn` has no HID usage on that page and is sent
+as `0xFF00`. The host keeps the set of keys and buttons that are down and releases them all when the session ends for
+any reason.
+
+**Pointer and scroll.** Values are points on the Mac's display, after the client's acceleration curve.
+
+**Clock offset.** With `t1` sent, `t2` received, `t3` replied and `t4` the arrival of the `pong`, the other clock is ahead
+by `((t2 - t1) + (t3 - t4)) / 2` and the round trip is `(t4 - t1) - (t3 - t2)`. The client keeps the offset from the
+shortest recent round trip.
+
+**Privacy.** `key` and `text` payloads are never logged, at any level, on either side.

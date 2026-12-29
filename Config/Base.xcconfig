@@ -1,0 +1,5 @@
+// Builds with no Apple account: ad-hoc signing. Config/Local.xcconfig (not in git) overrides it on a Mac that signs.
+CODE_SIGN_STYLE = Manual
+CODE_SIGN_IDENTITY = -
+SWIFT_VERSION = 6.0
+#include? "Local.xcconfig"

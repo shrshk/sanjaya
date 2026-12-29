@@ -1,0 +1,3 @@
+// Copy to Config/Local.xcconfig. A real identity keeps the Mac's Screen Recording permission across rebuilds.
+DEVELOPMENT_TEAM = YOURTEAMID
+CODE_SIGN_IDENTITY[sdk=macosx*] = Apple Development

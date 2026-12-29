@@ -1,0 +1,59 @@
+name: Hinge
+options:
+  bundleIdPrefix: com.shrshk
+  deploymentTarget:
+    macOS: "26.0"
+    iOS: "26.0"
+  createIntermediateGroups: true
+configFiles:
+  Debug: Config/Base.xcconfig
+  Release: Config/Base.xcconfig
+packages:
+  HingeKit:
+    path: Packages/HingeKit
+targets:
+  HostMac:
+    type: application
+    platform: macOS
+    sources:
+      - HostMac
+      - Tools/CodecSpike
+    settings:
+      base:
+        PRODUCT_NAME: Hinge Host
+        PRODUCT_BUNDLE_IDENTIFIER: com.shrshk.hinge.host
+        ENABLE_HARDENED_RUNTIME: YES
+    info:
+      path: build/HostMac-Info.plist
+      properties:
+        CFBundleShortVersionString: "0.0.1"
+        CFBundleVersion: "1"
+        LSUIElement: true
+    dependencies:
+      - package: HingeKit
+        products: [HingeProtocol, HingeTransport, HingeCrypto, HingeVideo]
+    scheme: {}
+  ClientiOS:
+    type: application
+    platform: iOS
+    sources: [ClientiOS]
+    settings:
+      base:
+        PRODUCT_NAME: Hinge
+        PRODUCT_BUNDLE_IDENTIFIER: com.shrshk.hinge
+        TARGETED_DEVICE_FAMILY: "1,2"
+    info:
+      path: build/ClientiOS-Info.plist
+      properties:
+        CFBundleShortVersionString: "0.0.1"
+        CFBundleVersion: "1"
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+    dependencies:
+      - package: HingeKit
+        products: [HingeProtocol, HingeTransport, HingeCrypto, HingeVideo]
+    scheme: {}
