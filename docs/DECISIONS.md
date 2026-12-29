@@ -2,6 +2,49 @@
 
 Newest first within a phase. The plan is `PLAN.md`; this file wins where they differ.
 
+## Phase 1, 2026-12-29
+
+### Capture at every refresh, not at 1/60 s
+
+Asking `SCStream` for a frame interval of 1/60 s loses frames on a 60 Hz display. Measured with `--codec-spike rate`,
+4 seconds each, one small square moving:
+
+| Frame interval | Queue | Frames a second | Gap p50 / p95 / max ms |
+|---|---|---|---|
+| 1/60 | 4 | 57.3 | 16.7 / 16.7 / 33.3 |
+| 1/60 | 8 | 57.2 | 16.7 / 16.7 / 33.3 |
+| 1/120 | 4 | 60.0 | 16.7 / 16.7 / 16.7 |
+| 1/120 | 8 | 41.8 | 16.7 / 16.7 / 1150 |
+| 0 (every refresh) | 4 | 60.0 | 16.7 / 16.7 / 16.7 |
+| 0 (every refresh) | 8 | 60.0 | 16.7 / 16.7 / 16.7 |
+
+The 1150 ms gap came once and is not explained: macOS reported 62 idle frames, as if nothing was moving.
+
+**Chosen:** interval 0 on displays up to 60 Hz, 1/60 s on faster ones. No faster display was at hand to test.
+
+### Loopback runs so far
+
+With `--loopback-check` on the same MacBook Air:
+
+- **Awake, a small square moving:** 58 to 60 frames a second encoded at 2940x1912, encode p50 10 ms (one stretch at
+  16 ms). The stream came back by itself after a switch to 1920x1200 and back. This run's count of frames sent to the
+  window was wrong, because two readers shared one counter.
+- **Counter fixed, but the Mac was locked with its screen saver on:** 30 frames a second, which is the screen saver's own
+  rate. The video layer reported 757 frames, none dropped and none corrupted, and both resolution changes recovered.
+- **Still to run:** 60 frames a second in the window with the Mac unlocked, and display sleep and wake.
+
+For phase 7: capture went on delivering frames while the Mac was locked. What was in them was not looked at.
+
+### Stream behaviour
+
+- **Capture runs only while something shows the picture**: the loopback window now, a connected phone from phase 2.
+- **One way to recover.** Display sleep, wake, a new resolution and capture errors all close the stream and the encoder
+  and open new ones. After an error the wait doubles from 1 s up to 15 s.
+- **Keyframes come only on request.** The last picture is kept, so a request is answered on a still screen, where macOS
+  sends no new frame.
+- **Dropping happens before encoding**, when three frames are already inside the encoder.
+- **The Mac's stop button counts.** When the user stops the capture from the menu bar, it stays stopped.
+
 ## Phase 0, 2026-12-29
 
 ### Codec: HEVC
@@ -36,15 +79,28 @@ because the Mac was doing other work, so only the medians are used here.
 encoder keeps low-latency mode as a setting, and phase 2's overlay decides between them on whole capture-to-display
 delay, because a bigger frame also takes longer to send.
 
-**Still open:** the same comparison on the real screen through `SCStream`. It needs the Screen Recording permission. On
-the test Mac, with the signed app:
+**On the real screen**, through `SCStream`, with a page of scrolling text covering the display:
+
+| Codec | Asked Mbps | Low-latency mode | Encoded | Encode p50 / p95 / max ms | Decode p50 ms | Mbps | First frame KB | PSNR mean / worst dB |
+|---|---|---|---|---|---|---|---|---|
+| H.264 | 10 | on | 179 of 181 | 17.4 / 39.5 / 94.2 | 1.2 | 7.1 | 162 | 52.1 / 51.6 |
+| HEVC | 10 | on | 177 of 181 | 18.0 / 19.4 / 38.6 | 2.3 | 2.6 | 157 | 52.0 / 51.5 |
+| H.264 | 15 | on | 181 of 181 | 17.9 / 19.7 / 34.2 | 2.4 | 3.7 | 229 | 52.6 / 52.5 |
+| HEVC | 15 | on | 181 of 181 | 18.4 / 21.1 / 38.4 | 2.1 | 2.5 | 220 | 52.1 / 51.8 |
+| H.264 | 20 | on | 181 of 181 | 17.4 / 18.5 / 38.1 | 2.7 | 3.5 | 269 | 52.6 / 52.5 |
+| HEVC | 20 | on | 181 of 181 | 18.8 / 22.0 / 39.9 | 2.3 | 2.3 | 241 | 52.6 / 52.4 |
+| H.264 | 20 | off | 181 of 181 | 13.5 / 14.5 / 27.7 | 2.6 | 3.7 | 299 | 52.9 / 50.3 |
+| HEVC | 20 | off | 181 of 181 | 9.7 / 10.5 / 27.2 | 2.4 | 4.0 | 393 | 49.4 / 47.5 |
+
+The choice stands: 9.7 ms at the median and 10.5 ms at p95. Plain scrolling needs far less than 20 Mbps. The 181 frames
+are only about 36 a second; the capture setting behind that is under phase 1.
+
+To run it again on a Mac where the signed app has the permission:
 
 ```sh
 open -n "build/host/Build/Products/Debug/Sanjaya Host.app" --args --codec-spike screen
 cat "$TMPDIR/codec-spike-screen.txt"
 ```
-
-It covers the display with scrolling text for about 50 seconds, so nothing personal is recorded.
 
 ### Fold: a public API exists, iOS 27.1
 

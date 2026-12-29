@@ -8,10 +8,11 @@ import VideoToolbox
 ///
 ///     Sanjaya Host --codec-spike drawn     frames drawn here, no permission needed
 ///     Sanjaya Host --codec-spike screen    the main display through SCStream, covered by a page of scrolling text
+///     Sanjaya Host --codec-spike rate      frames a second SCStream delivers, by setting. Counts only, keeps no picture
 ///
 /// The report goes to standard output and to codec-spike-<mode>.txt in the temporary folder, with one .mov per run.
 enum CodecSpike {
-    enum Mode: String { case drawn, screen }
+    enum Mode: String { case drawn, screen, rate }
 
     static let framesPerSecond = 60
     static let framesPerRun = 300
@@ -39,6 +40,7 @@ enum CodecSpike {
                 switch mode {
                 case .drawn: try await runDrawn(report)
                 case .screen: try await runScreen(report)
+                case .rate: try await runRate(report)
                 }
                 report.line("done")
                 exit(0)
@@ -83,6 +85,41 @@ enum CodecSpike {
             encoder.encode(frame.buffer, at: time, keepForComparison: index % 30 == 29)
         }
         return try encoder.finish()
+    }
+
+    // MARK: Capture rate
+
+    @MainActor private static func runRate(_ report: Report) async throws {
+        guard CGPreflightScreenCaptureAccess() else { throw SpikeError.needsScreenRecording }
+        let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
+        guard let display = content.displays.first(where: { $0.displayID == CGMainDisplayID() }),
+              let mode = CGDisplayCopyDisplayMode(display.displayID)
+        else { throw SpikeError.noDisplay }
+        let mover = MovingSquare()
+        defer { mover.close() }
+        report.line("| Frame interval | Queue | Complete fps | Gap p50 / p95 / max ms | Other statuses |")
+        report.line("|---|---|---|---|---|")
+        let intervals: [(String, CMTime)] = [
+            ("1/60", CMTime(value: 1, timescale: 60)), ("1/120", CMTime(value: 1, timescale: 120)), ("0", .zero),
+        ]
+        for (name, interval) in intervals {
+            for queue in [4, 8] {
+                let configuration = SCStreamConfiguration()
+                configuration.width = mode.pixelWidth
+                configuration.height = mode.pixelHeight
+                configuration.minimumFrameInterval = interval
+                configuration.pixelFormat = kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange
+                configuration.queueDepth = queue
+                let counter = FrameCounter()
+                let filter = SCContentFilter(display: display, excludingWindows: [])
+                let stream = SCStream(filter: filter, configuration: configuration, delegate: nil)
+                try stream.addStreamOutput(counter, type: .screen, sampleHandlerQueue: counter.queue)
+                try await stream.startCapture()
+                try await Task.sleep(for: .seconds(4))
+                try await stream.stopCapture()
+                report.line("| \(name) | \(queue) | \(counter.summary()) |")
+            }
+        }
     }
 
     // MARK: The real screen
@@ -162,6 +199,33 @@ enum SpikeError: Error, CustomStringConvertible {
 /// A pixel buffer nobody writes to after it is made.
 struct Frame: @unchecked Sendable {
     let buffer: CVPixelBuffer
+}
+
+/// Counts what SCStream delivers and never looks at the picture.
+private final class FrameCounter: NSObject, SCStreamOutput, @unchecked Sendable {
+    let queue = DispatchQueue(label: "sanjaya.codec-spike.rate", qos: .userInteractive)
+    private var times: [Double] = []
+    private var others: [Int: Int] = [:]
+
+    func stream(_ stream: SCStream, didOutputSampleBuffer sample: CMSampleBuffer, of type: SCStreamOutputType) {
+        guard let attachments = CMSampleBufferGetSampleAttachmentsArray(sample, createIfNecessary: false)
+                as? [[SCStreamFrameInfo: Any]],
+              let status = attachments.first?[.status] as? Int else { return }
+        if status == SCFrameStatus.complete.rawValue {
+            times.append(sample.presentationTimeStamp.seconds)
+        } else {
+            others[status, default: 0] += 1
+        }
+    }
+
+    func summary() -> String {
+        queue.sync {
+            let gaps = zip(times.dropFirst(), times).map { ($0 - $1) * 1000 }
+            guard let first = times.first, let last = times.last, let gap = LatencySummary(gaps) else { return "none | |" }
+            let rate = Double(gaps.count) / (last - first)
+            return String(format: "%.1f | %.1f / %.1f / %.1f | ", rate, gap.p50, gap.p95, gap.max) + "\(others)"
+        }
+    }
 }
 
 /// Hands complete frames from SCStream to the encoder.

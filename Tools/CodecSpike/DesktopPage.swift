@@ -93,6 +93,35 @@ struct DesktopPage {
     }
 }
 
+/// A small square that moves at every refresh, so the display has a new frame each time.
+@MainActor
+final class MovingSquare {
+    private let window: NSWindow
+
+    init() {
+        window = NSWindow(contentRect: NSRect(x: 40, y: 40, width: 240, height: 60), styleMask: .borderless, backing: .buffered, defer: false)
+        window.level = .floating
+        window.isReleasedWhenClosed = false
+        let view = NSView(frame: NSRect(x: 0, y: 0, width: 240, height: 60))
+        view.wantsLayer = true
+        let square = CALayer()
+        square.frame = CGRect(x: 0, y: 10, width: 40, height: 40)
+        square.backgroundColor = CGColor(red: 0.9, green: 0.4, blue: 0.1, alpha: 1)
+        view.layer?.addSublayer(square)
+        window.contentView = view
+        let move = CABasicAnimation(keyPath: "position.x")
+        move.fromValue = 20
+        move.toValue = 220
+        move.duration = 1
+        move.autoreverses = true
+        move.repeatCount = .infinity
+        square.add(move, forKey: "move")
+        window.orderFrontRegardless()
+    }
+
+    func close() { window.close() }
+}
+
 /// A window over the whole main display with the page scrolling in it.
 @MainActor
 final class ScrollingCover {

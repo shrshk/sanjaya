@@ -15,6 +15,6 @@ let package = Package(
         .target(name: "SanjayaTransport", dependencies: ["SanjayaProtocol", "SanjayaCrypto"], path: "Sources/Transport"),
         .target(name: "SanjayaCrypto", path: "Sources/Crypto"),
         .target(name: "SanjayaVideo", dependencies: ["SanjayaProtocol"], path: "Sources/Video"),
-        .testTarget(name: "SanjayaVideoTests", dependencies: ["SanjayaVideo"], path: "Tests/VideoTests"),
+        .testTarget(name: "SanjayaVideoTests", dependencies: ["SanjayaVideo"], path: "Tests/VideoTests", resources: [.copy("Recorded")]),
     ]
 )

@@ -5,8 +5,8 @@ trackpad. On a folding iPhone the two halves meet at the fold.
 
 Sanjaya, in the Mahabharata, is given the sight to describe a far-off battlefield to a king who stays in his palace.
 
-**Early work: nothing to use yet.** Phase 0 is here: both apps build, the codec is measured and the protocol is written
-down.
+**Early work: nothing to use yet.** The Mac app captures and encodes its screen, and debug builds show the result in a
+test window. The phone app is still empty.
 
 - **No accounts, servers or analytics.** The phone talks to the Mac directly, on the local network or over your own
   Tailscale network.

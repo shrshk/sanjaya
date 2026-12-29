@@ -18,6 +18,7 @@ targets:
     sources:
       - HostMac
       - Tools/CodecSpike
+      - Tools/Loopback
     settings:
       base:
         PRODUCT_NAME: Sanjaya Host
