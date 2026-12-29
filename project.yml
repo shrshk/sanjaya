@@ -19,6 +19,8 @@ targets:
       - HostMac
       - Tools/CodecSpike
       - Tools/Loopback
+      - Tools/PairingCheck
+      - Tools/InputCheck
     settings:
       base:
         PRODUCT_NAME: Sanjaya Host
@@ -30,9 +32,11 @@ targets:
         CFBundleShortVersionString: "0.0.1"
         CFBundleVersion: "1"
         LSUIElement: true
+        NSLocalNetworkUsageDescription: Your paired phone finds this Mac on your network.
+        NSBonjourServices: [_sanjaya._tcp]
     dependencies:
       - package: SanjayaKit
-        products: [SanjayaProtocol, SanjayaTransport, SanjayaCrypto, SanjayaVideo]
+        products: [SanjayaProtocol, SanjayaTransport, SanjayaCrypto, SanjayaInput, SanjayaVideo]
     scheme: {}
   ClientiOS:
     type: application
@@ -49,6 +53,9 @@ targets:
         CFBundleShortVersionString: "0.0.1"
         CFBundleVersion: "1"
         UILaunchScreen: {}
+        NSLocalNetworkUsageDescription: Sanjaya finds your Mac on your network and shows its screen here.
+        NSBonjourServices: [_sanjaya._tcp]
+        NSCameraUsageDescription: Sanjaya scans the pairing code on your Mac's screen.
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
           - UIInterfaceOrientationPortraitUpsideDown
@@ -56,5 +63,5 @@ targets:
           - UIInterfaceOrientationLandscapeRight
     dependencies:
       - package: SanjayaKit
-        products: [SanjayaProtocol, SanjayaTransport, SanjayaCrypto, SanjayaVideo]
+        products: [SanjayaProtocol, SanjayaTransport, SanjayaCrypto, SanjayaInput, SanjayaVideo]
     scheme: {}

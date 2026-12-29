@@ -81,7 +81,7 @@ public struct SampleBufferBuilder {
         return rest.isEmpty && !units.isEmpty
     }
 
-    private static func describe(_ format: VideoFormat) throws -> CMVideoFormatDescription {
+    static func describe(_ format: VideoFormat) throws -> CMVideoFormatDescription {
         let needed = format.codec == .h264 ? 2 : 3
         guard format.parameterSets.count >= needed, format.parameterSets.allSatisfy({ !$0.isEmpty }) else {
             throw FrameError.badFormat(kCMFormatDescriptionError_InvalidParameter)

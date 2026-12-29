@@ -2,6 +2,37 @@
 
 Newest first within a phase. The plan is `PLAN.md`; this file wins where they differ.
 
+## Phases 2 to 4, 2026-12-29
+
+### Built together, with encryption from the start
+
+The owner wants to review the app on the phone, not each phase. The plan allowed an unencrypted debug build until phase 4.
+That build would have taken key presses from anyone on the network, so it was never made: pairing and TLS came first.
+
+### Connection
+
+- **One listener, always on**, TCP port 47800. Unknown keys are refused in the handshake.
+- **The phone tries Bonjour and every address from the QR code at once** and greets only the first that answers. The
+  addresses include the Mac's Tailscale one, so phase 5 may already work. That is not tested.
+- **A slow network drops frames, not time.** Over 800 kB waiting to be sent, frames are left out until the network has
+  caught up, then a keyframe starts the picture again.
+- **One session at a time, and the newest wins**, because it is usually the same phone on another network.
+- **The display stays on during a session.** The owner's Mac locks when its display sleeps.
+
+### Input
+
+- **The phone repeats held keys**, not the Mac: macOS does not repeat injected ones. Only arrows and delete repeat, because
+  holding any other key is how a drag starts.
+- **Tapping a modifier keeps it down for the next key or click.** Shortcuts then work with one thumb.
+- **Two mouse buttons under the space bar**, for dragging with a second finger.
+- **A tap on the picture clicks there.** Not in the plan.
+- **Caps lock goes through IOKit**, because a caps lock key event does not switch it.
+
+### Tested in the iPhone Duo simulator, folded
+
+Pairing, the encrypted session, video at the lock screen's 30 frames a second, and pausing and resuming. Resuming starts the
+picture in about a second. The simulator ran on the Mac it was showing, so its 6 ms delay says nothing about Wi-Fi.
+
 ## Phase 1, 2026-12-29
 
 ### Capture at every refresh, not at 1/60 s
@@ -22,16 +53,12 @@ The 1150 ms gap came once and is not explained: macOS reported 62 idle frames, a
 
 **Chosen:** interval 0 on displays up to 60 Hz, 1/60 s on faster ones. No faster display was at hand to test.
 
-### Loopback runs so far
+### Loopback runs
 
-With `--loopback-check` on the same MacBook Air:
-
-- **Awake, a small square moving:** 58 to 60 frames a second encoded at 2940x1912, encode p50 10 ms (one stretch at
-  16 ms). The stream came back by itself after a switch to 1920x1200 and back. This run's count of frames sent to the
-  window was wrong, because two readers shared one counter.
-- **Counter fixed, but the Mac was locked with its screen saver on:** 30 frames a second, which is the screen saver's own
-  rate. The video layer reported 757 frames, none dropped and none corrupted, and both resolution changes recovered.
-- **Still to run:** 60 frames a second in the window with the Mac unlocked, and display sleep and wake.
+With `--loopback-check` on the same MacBook Air, unlocked: a steady 60 frames a second at 2940x1912, encode p50 about 10 ms,
+1304 frames in the window, none dropped or corrupted. The stream came back by itself after a switch to 1920x1200 and back,
+and after display sleep and wake. No frames came about 2.5 s after waking, probably because the lock screen stands still.
+Whether the picture returns after an unlock has not been tested yet.
 
 For phase 7: capture went on delivering frames while the Mac was locked. What was in them was not looked at.
 

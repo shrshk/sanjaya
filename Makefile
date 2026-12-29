@@ -2,7 +2,7 @@ CONFIG ?= Debug
 XCODEBUILD = xcodebuild -project Sanjaya.xcodeproj -configuration $(CONFIG) -quiet
 HOST_APP = build/host/Build/Products/$(CONFIG)/Sanjaya Host.app
 
-.PHONY: gen build build-host build-client test codec-spike
+.PHONY: gen build build-host build-client install-host test codec-spike
 
 gen:
 	mkdir -p build
@@ -16,6 +16,11 @@ build-host: gen
 
 build-client: gen
 	$(XCODEBUILD) -scheme ClientiOS -derivedDataPath build/client -destination 'generic/platform=iOS Simulator' build
+
+# Outside the build folder, so the permissions belong to a copy that stays. Quit the old one first.
+install-host: build-host
+	mkdir -p "$(HOME)/Applications"
+	ditto "$(HOST_APP)" "$(HOME)/Applications/Sanjaya Host.app"
 
 test:
 	swift test --package-path Packages/SanjayaKit

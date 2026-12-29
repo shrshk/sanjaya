@@ -1,0 +1,266 @@
+import CoreGraphics
+import SanjayaProtocol
+
+/// Turns touches on the keyboard into keys, pointer moves, clicks and scrolls. The keyboard is also the trackpad:
+///
+/// - a tap types the key under it, and a drag moves the pointer;
+/// - two fingers close together scroll, or right-click when they only tap;
+/// - holding a key until it buzzes and then dragging drags with the mouse button down. Arrows and delete repeat instead;
+/// - a tapped modifier stays down for the next key or click, and a held one works like on a real keyboard;
+/// - the mouse buttons go down and up with the finger, so another finger can drag.
+///
+/// It has no clock and no views, so tests can drive it. Times are in seconds.
+public struct TouchReader {
+    public enum Output: Equatable, Sendable {
+        case send(Message)
+        /// A key took: a light tick.
+        case tick
+        /// Holding has turned into dragging: a stronger one.
+        case grab
+    }
+
+    /// How far a finger may wander and still be tapping.
+    static let slop: CGFloat = 8
+    static let hold = 0.4
+    static let repeatEvery = 0.045
+    /// Two fingers this close, down this near in time, belong together. Fast typing with two thumbs is further apart.
+    static let pairDistance: CGFloat = 130
+    static let pairDelay = 0.07
+
+    private enum Part: Equatable {
+        case undecided
+        /// Held long enough to drag, but not moved yet.
+        case armed
+        case pointer, scrolling, dragging, repeating, mouse(MouseButton), modifier(wasLatched: Bool)
+        /// Lifted, waiting to see whether its partner makes it a two-finger tap.
+        case lifted
+    }
+
+    private struct Touch {
+        let key: Key?
+        let start: CGPoint
+        let began: Double
+        var last: CGPoint
+        var moved: Double
+        var part = Part.undecided
+        var nextRepeat = 0.0
+    }
+
+    private var touches: [Int: Touch] = [:]
+    private var modifiersDown: Set<UInt16> = []
+    /// Tapped modifiers that stay down for one key.
+    public private(set) var latched: Set<UInt16> = []
+    private var modifiersUsed = false
+    private var lastClick = -10.0
+    private var clicks: UInt8 = 0
+
+    public init() {}
+
+    /// Keys to draw as pressed.
+    public var pressed: Set<Key> { Set(touches.values.filter { $0.part != .pointer && $0.part != .scrolling }.compactMap(\.key)) }
+    public var heldModifiers: Set<UInt16> { modifiersDown }
+    /// Whether `advance` has anything to do.
+    public var needsTime: Bool { touches.values.contains { [.undecided, .repeating].contains($0.part) } }
+
+    public mutating func began(_ id: Int, at point: CGPoint, on key: Key?, time: Double) -> [Output] {
+        var touch = Touch(key: key, start: point, began: time, last: point, moved: time)
+        var output: [Output] = []
+        if let key, key.isModifier, let usage = key.usage {
+            let wasLatched = latched.remove(usage) != nil
+            touch.part = .modifier(wasLatched: wasLatched)
+            modifiersUsed = false
+            if modifiersDown.insert(usage).inserted { output.append(.send(.key(usage: usage, state: .down))) }
+            output.append(.tick)
+        } else if key?.action == .click || key?.action == .rightClick {
+            let button = key?.action == .click ? MouseButton.left : .right
+            touch.part = .mouse(button)
+            output = [.send(.button(button, isDown: true, clicks: countClick(button, time))), .tick]
+        } else if let other = touches.first(where: { $0.value.part == .pointer && near($0.value.last, point) })?.key {
+            // A second finger beside one that is moving the pointer.
+            touches[other]?.part = .scrolling
+            touch.part = .scrolling
+            output = [.send(.scroll(dx: 0, dy: 0, phase: .began))]
+        }
+        touches[id] = touch
+        return output
+    }
+
+    public mutating func moved(_ id: Int, to point: CGPoint, time: Double) -> [Output] {
+        guard var touch = touches[id] else { return [] }
+        var output: [Output] = []
+        let isFar = hypot(point.x - touch.start.x, point.y - touch.start.y) > Self.slop
+        switch touch.part {
+        case .undecided where isFar:
+            if let partner = partner(of: id) {
+                touch.part = .scrolling
+                touches[partner]?.part = .scrolling
+                output = [.send(.scroll(dx: 0, dy: 0, phase: .began))]
+            } else {
+                touch.part = .pointer
+            }
+            touch.last = point
+        case .armed where isFar:
+            touch.part = .dragging
+            touch.last = point
+            output = [.send(.button(.left, isDown: true, clicks: 1))]
+        case .modifier where isFar && !modifiersUsed:
+            // It was the start of a pointer move, not a modifier.
+            if let usage = touch.key?.usage { output = release(usage) }
+            touch.part = .pointer
+            touch.last = point
+        case .pointer, .dragging, .mouse:
+            // A finger on a mouse button may also move the pointer, once it clearly means to.
+            if case .mouse = touch.part, !isFar { break }
+            output = [move(from: touch.last, to: point, seconds: time - touch.moved)]
+            touch.last = point
+        case .scrolling:
+            // Both fingers report, so each counts for half.
+            output = [.send(.scroll(
+                dx: Float(point.x - touch.last.x) / 2 * 1.6, dy: Float(point.y - touch.last.y) / 2 * 1.6, phase: .changed))]
+            touch.last = point
+        default: break
+        }
+        touch.moved = time
+        touches[id] = touch
+        return output
+    }
+
+    public mutating func ended(_ id: Int, time: Double) -> [Output] {
+        guard let touch = touches[id] else { return [] }
+        switch touch.part {
+        case .undecided:
+            if let partner = partner(of: id), arrivedTogether(id, partner) {
+                if touches[partner]?.part == .lifted {
+                    touches[id] = nil
+                    touches[partner] = nil
+                    let count = countClick(.right, time)
+                    return [
+                        .send(.button(.right, isDown: true, clicks: count)), .send(.button(.right, isDown: false, clicks: count)), .tick,
+                    ] + useUpLatched()
+                }
+                touches[id]?.part = .lifted
+                return []
+            }
+            touches[id] = nil
+            return type(touch.key)
+        case .armed:
+            touches[id] = nil
+            return type(touch.key)
+        case .pointer, .lifted:
+            touches[id] = nil
+            return []
+        case .scrolling:
+            touches[id] = nil
+            // The finger left behind only scrolls with its partner.
+            for other in touches.keys where touches[other]?.part == .scrolling { touches[other] = nil }
+            return [.send(.scroll(dx: 0, dy: 0, phase: .ended))]
+        case .dragging:
+            touches[id] = nil
+            return [.send(.button(.left, isDown: false, clicks: 1))]
+        case .repeating:
+            touches[id] = nil
+            return (touch.key?.usage).map { [.send(.key(usage: $0, state: .up))] + useUpLatched() } ?? []
+        case .mouse(let button):
+            touches[id] = nil
+            return [.send(.button(button, isDown: false, clicks: clicks))] + useUpLatched()
+        case .modifier(let wasLatched):
+            touches[id] = nil
+            guard let usage = touch.key?.usage else { return [] }
+            if !modifiersUsed, !wasLatched, time - touch.began < Self.hold {
+                latched.insert(usage)
+                return []
+            }
+            return release(usage)
+        }
+    }
+
+    /// Call often while `needsTime`: holding and repeating happen without any touch moving.
+    public mutating func advance(to time: Double) -> [Output] {
+        var output: [Output] = []
+        for id in touches.keys.sorted() {
+            guard var touch = touches[id] else { continue }
+            if touch.part == .undecided, time - touch.began >= Self.hold {
+                if let lifted = partner(of: id), touches[lifted]?.part == .lifted {
+                    // One finger left long ago. It was a key press after all.
+                    output += type(touches.removeValue(forKey: lifted)?.key)
+                }
+                if let key = touch.key, key.repeats, let usage = key.usage {
+                    touch.part = .repeating
+                    touch.nextRepeat = time + Self.repeatEvery
+                    modifiersUsed = true
+                    output += [.send(.key(usage: usage, state: .down)), .tick]
+                } else {
+                    touch.part = .armed
+                    output.append(.grab)
+                }
+            } else if touch.part == .repeating, time >= touch.nextRepeat, let usage = touch.key?.usage {
+                touch.nextRepeat = time + Self.repeatEvery
+                output.append(.send(.key(usage: usage, state: .repeated)))
+            }
+            touches[id] = touch
+        }
+        return output
+    }
+
+    /// Lets go of everything, for when the system takes the touches away.
+    public mutating func reset() -> [Output] {
+        var output: [Output] = []
+        for touch in touches.values {
+            switch touch.part {
+            case .dragging: output.append(.send(.button(.left, isDown: false, clicks: 1)))
+            case .mouse(let button): output.append(.send(.button(button, isDown: false, clicks: 1)))
+            case .repeating: if let usage = touch.key?.usage { output.append(.send(.key(usage: usage, state: .up))) }
+            case .scrolling: output.append(.send(.scroll(dx: 0, dy: 0, phase: .cancelled)))
+            default: break
+            }
+        }
+        touches = [:]
+        for usage in modifiersDown.sorted() { output += release(usage) }
+        latched = []
+        return output
+    }
+
+    // MARK: Pieces
+
+    private mutating func type(_ key: Key?) -> [Output] {
+        guard let usage = key?.usage else { return [] }
+        modifiersUsed = true
+        return [.send(.key(usage: usage, state: .down)), .send(.key(usage: usage, state: .up)), .tick] + useUpLatched()
+    }
+
+    private mutating func useUpLatched() -> [Output] {
+        modifiersUsed = true
+        return latched.sorted().flatMap { release($0) }
+    }
+
+    private mutating func release(_ usage: UInt16) -> [Output] {
+        latched.remove(usage)
+        return modifiersDown.remove(usage) == nil ? [] : [.send(.key(usage: usage, state: .up))]
+    }
+
+    private mutating func countClick(_ button: MouseButton, _ time: Double) -> UInt8 {
+        clicks = button == .left && time - lastClick < 0.4 ? min(clicks + 1, 3) : 1
+        lastClick = button == .left ? time : -10
+        return clicks
+    }
+
+    private func near(_ a: CGPoint, _ b: CGPoint) -> Bool { hypot(a.x - b.x, a.y - b.y) < Self.pairDistance }
+
+    /// Another finger beside this one that has not become something else.
+    private func partner(of id: Int) -> Int? {
+        guard let touch = touches[id] else { return nil }
+        return touches.first { $0.key != id && [.undecided, .lifted].contains($0.value.part) && near($0.value.start, touch.start) }?.key
+    }
+
+    private func arrivedTogether(_ a: Int, _ b: Int) -> Bool {
+        guard let a = touches[a], let b = touches[b] else { return false }
+        return abs(a.began - b.began) <= Self.pairDelay
+    }
+
+    /// Slow fingers are precise and quick ones cover ground.
+    private func move(from a: CGPoint, to b: CGPoint, seconds: Double) -> Output {
+        let speed = hypot(b.x - a.x, b.y - a.y) / max(seconds, 0.004)
+        let gain = 1.1 + min(speed / 900, 1) * 2.4
+        return .send(.pointerMove(dx: Float((b.x - a.x) * gain), dy: Float((b.y - a.y) * gain)))
+    }
+}

@@ -5,12 +5,29 @@ trackpad. On a folding iPhone the two halves meet at the fold.
 
 Sanjaya, in the Mahabharata, is given the sight to describe a far-off battlefield to a king who stays in his palace.
 
-**Early work: nothing to use yet.** The Mac app captures and encodes its screen, and debug builds show the result in a
-test window. The phone app is still empty.
+**Early work.** Pairing, live video, typing, pointer, clicks and scrolling are written. So far they have run in tests and in
+a simulator, not yet on a real phone.
 
 - **No accounts, servers or analytics.** The phone talks to the Mac directly, on the local network or over your own
   Tailscale network.
-- **Paired devices only** (planned): keys are exchanged by QR code and every session is encrypted.
+- **Paired devices only:** you scan a QR code on the Mac once, and every session is encrypted. See
+  [Security](docs/SECURITY.md).
+
+## Use
+
+1. Start Sanjaya Host on the Mac and allow the two permissions it asks for: Screen Recording and Accessibility.
+2. In its menu, choose **Pair a Phone**. In Sanjaya on the phone, scan the code.
+
+| On the keyboard | Does |
+|---|---|
+| Tap | Types the key |
+| Drag | Moves the pointer |
+| Drag with two fingers | Scrolls |
+| Tap with two fingers | Right-clicks |
+| Hold until it buzzes, then drag | Drags. Arrows and delete repeat instead |
+| Tap ⌘, ⌥, ⌃, ⇧ or fn | Keeps it down for the next key or click |
+
+A tap on the picture clicks there.
 
 ## Build
 
@@ -21,7 +38,7 @@ make test
 make -j2 build
 ```
 
-No Apple account is needed to build. To keep the Mac's permissions across rebuilds, copy
+No Apple account is needed to build. `Tools/install-phone.sh` signs the phone app and installs it. To keep the Mac's permissions across rebuilds, copy
 `Config/Local.xcconfig.example` to `Config/Local.xcconfig` and fill in your team.
 
 The Mac app needs macOS 26, the phone app iOS 26. The fold layout needs iOS 27.1.
@@ -30,6 +47,7 @@ The Mac app needs macOS 26, the phone app iOS 26. The fold layout needs iOS 27.1
 
 - [Plan](docs/PLAN.md): the phases and when each is done
 - [Decisions](docs/DECISIONS.md): what was measured and chosen
+- [Security](docs/SECURITY.md): what protects the Mac, and what does not
 - [Protocol](docs/PROTOCOL.md): the wire format
 
 MIT licensed.

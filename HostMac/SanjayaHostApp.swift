@@ -14,7 +14,7 @@ struct SanjayaHostApp: App {
     @NSApplicationDelegateAdaptor private var delegate: HostDelegate
 
     var body: some Scene {
-        MenuBarExtra("Sanjaya", systemImage: "rectangle.on.rectangle") {
+        MenuBarExtra("Sanjaya", systemImage: delegate.host.session.current == nil ? "rectangle.on.rectangle" : "eye.fill") {
             HostMenu(host: delegate.host)
         }
     }
@@ -22,7 +22,7 @@ struct SanjayaHostApp: App {
 
 @MainActor
 final class HostDelegate: NSObject, NSApplicationDelegate {
-    let host = Host()
+    let host = HostApp()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         #if DEBUG
@@ -30,32 +30,51 @@ final class HostDelegate: NSObject, NSApplicationDelegate {
             LoopbackCheck.run(host)
             return
         }
+        if CommandLine.arguments.contains("--input-check") { return InputCheck.run() }
         #endif
-        if !ScreenPermission.isOn { host.showPermission() }
+        host.session.start()
+        #if DEBUG
+        if CommandLine.arguments.contains("--print-pairing") { PairingCheck.run(host.session) }
+        #endif
+        if !ScreenPermission.isOn || !InputInjector.isAllowed { host.showPermission() }
     }
 }
 
 /// What the menu and the windows share.
 @MainActor
-final class Host {
-    let stream = ScreenStream()
+final class HostApp {
+    let stream: ScreenStream
+    let session: HostSession
     private var permissionWindow: NSWindow?
+    private var pairingWindow: NSWindow?
     #if DEBUG
     private(set) var loopback: LoopbackWindow?
     #endif
 
+    init() {
+        stream = ScreenStream()
+        session = HostSession(stream: stream)
+    }
+
     func showPermission() {
-        let window = permissionWindow ?? {
-            let window = NSWindow(contentViewController: NSHostingController(rootView: PermissionView()))
-            window.title = "Sanjaya Host"
-            window.styleMask = [.titled, .closable]
-            window.isReleasedWhenClosed = false
-            window.center()
-            return window
-        }()
-        permissionWindow = window
+        permissionWindow?.close()
+        permissionWindow = show(PermissionView(), title: "Sanjaya Host")
+    }
+
+    func showPairing() {
+        pairingWindow?.close()
+        pairingWindow = show(PairingView(session: session), title: "Pair a Phone")
+    }
+
+    private func show(_ view: some View, title: String) -> NSWindow {
+        let window = NSWindow(contentViewController: NSHostingController(rootView: view))
+        window.title = title
+        window.styleMask = [.titled, .closable]
+        window.isReleasedWhenClosed = false
+        window.center()
         NSApplication.shared.activate()
         window.makeKeyAndOrderFront(nil)
+        return window
     }
 
     #if DEBUG
@@ -69,14 +88,27 @@ final class Host {
 }
 
 struct HostMenu: View {
-    let host: Host
+    let host: HostApp
 
     var body: some View {
         Text(status)
         Divider()
-        if host.stream.state == .needsPermission || !ScreenPermission.isOn {
-            Button("Allow Screen Recording…") { host.showPermission() }
+        if host.session.current != nil { Button("Disconnect") { host.session.disconnect() } }
+        if host.stream.state == .needsPermission || !ScreenPermission.isOn || !InputInjector.isAllowed {
+            Button("Finish Setting Up…") { host.showPermission() }
         }
+        Button("Pair a Phone…") { host.showPairing() }
+        if !host.session.devices.isEmpty {
+            Menu("Paired Devices") {
+                ForEach(host.session.devices) { device in
+                    Menu(device.name) {
+                        Text(device.key.short)
+                        Button("Remove", role: .destructive) { host.session.forget(device) }
+                    }
+                }
+            }
+        }
+        Divider()
         #if DEBUG
         Button("Show Test Window") { host.showLoopback() }
         #endif
@@ -85,10 +117,12 @@ struct HostMenu: View {
     }
 
     private var status: String {
-        switch host.stream.state {
-        case .stopped: "Not capturing"
+        if let problem = host.session.problem { return problem }
+        guard let device = host.session.current else { return "No phone connected" }
+        return switch host.stream.state {
+        case .stopped: "\(device.name) is connected"
         case .starting: "Starting…"
-        case .streaming(let width, let height): "Capturing \(width) × \(height)"
+        case .streaming(let width, let height): "\(device.name) sees this screen (\(width) × \(height))"
         case .displayAsleep: "Waiting for the display to wake"
         case .retrying: "Trying to capture again…"
         case .needsPermission: "Screen Recording is off"

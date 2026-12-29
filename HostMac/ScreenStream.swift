@@ -98,7 +98,10 @@ final class ScreenStream {
             state = .needsPermission
             return
         }
+        let clock = ContinuousClock()
+        let began = clock.now
         let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
+        let listed = clock.now
         try Task.checkCancellation()
         let id = CGMainDisplayID()
         guard let display = content.displays.first(where: { $0.displayID == id }), let mode = CGDisplayCopyDisplayMode(id) else {
@@ -126,6 +129,7 @@ final class ScreenStream {
             filter: SCContentFilter(display: display, excludingWindows: hidden), configuration: configuration, delegate: output)
         try stream.addStreamOutput(output, type: .screen, sampleHandlerQueue: output.queue)
         try await stream.startCapture()
+        log.info("capture started: listing took \(listed - began, privacy: .public), starting \(clock.now - listed, privacy: .public)")
         self.stream = stream
         self.output = output
         try Task.checkCancellation()

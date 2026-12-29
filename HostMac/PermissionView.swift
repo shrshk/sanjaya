@@ -20,41 +20,65 @@ enum ScreenPermission {
     }
 }
 
+enum InputPermission {
+    @MainActor static func ask() {
+        // The value of kAXTrustedCheckOptionPrompt, which Swift 6 does not let us read.
+        if AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary) { return }
+        NSWorkspace.shared.open(
+            URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!)
+    }
+}
+
 struct PermissionView: View {
-    @State private var isOn = ScreenPermission.isOn
-    @State private var asked = false
+    @State private var canSee = ScreenPermission.isOn
+    @State private var canControl = InputInjector.isAllowed
+    @State private var askedToSee = false
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            Label("Let Sanjaya see this Mac's screen", systemImage: "rectangle.dashed.badge.record")
-                .font(.title2.bold())
-            Text("Your phone shows this Mac's screen, so Sanjaya Host has to be allowed to record it. macOS calls this Screen & System Audio Recording.")
-            Text("The picture goes only to your own phone or iPad, and only while you use it there. Nothing is saved, and sound is never recorded.")
+        VStack(alignment: .leading, spacing: 20) {
+            Text("Sanjaya needs two permissions").font(.title2.bold())
+            step(
+                "See this Mac's screen", "macOS calls this Screen & System Audio Recording. Sound is never recorded.",
+                isOn: canSee, button: askedToSee ? "I Turned It On: Reopen" : "Allow…"
+            ) {
+                if askedToSee { return ScreenPermission.reopen() }
+                ScreenPermission.ask()
+                askedToSee = true
+            }
+            step(
+                "Type and move the pointer", "macOS calls this Accessibility. Without it the phone can only watch.",
+                isOn: canControl, button: "Allow…", action: InputPermission.ask)
+            Text("The picture goes only to a phone or iPad you have paired, and only while you use it there. Nothing is saved.")
                 .foregroundStyle(.secondary)
             HStack {
                 Spacer()
-                if isOn {
-                    Label("Allowed", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
-                    Button("Done") { dismiss() }.keyboardShortcut(.defaultAction)
-                } else {
-                    if asked { Button("I turned it on: reopen") { ScreenPermission.reopen() } }
-                    Button("Allow Screen Recording…") {
-                        ScreenPermission.ask()
-                        asked = true
-                    }
-                    .keyboardShortcut(.defaultAction)
-                }
+                Button("Done") { dismiss() }.keyboardShortcut(.defaultAction).disabled(!canSee || !canControl)
             }
         }
         .fixedSize(horizontal: false, vertical: true)
         .padding(24)
-        .frame(width: 460)
+        .frame(width: 480)
         .task {
             while !Task.isCancelled {
-                isOn = ScreenPermission.isOn
+                canSee = ScreenPermission.isOn
+                canControl = InputInjector.isAllowed
                 try? await Task.sleep(for: .seconds(1))
             }
+        }
+    }
+
+    private func step(
+        _ title: String, _ detail: String, isOn: Bool, button: String, action: @escaping () -> Void
+    ) -> some View {
+        HStack(alignment: .top, spacing: 12) {
+            Image(systemName: isOn ? "checkmark.circle.fill" : "circle").foregroundStyle(isOn ? .green : .secondary).font(.title2)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.headline)
+                Text(detail).foregroundStyle(.secondary)
+            }
+            Spacer()
+            if !isOn { Button(button, action: action) }
         }
     }
 }

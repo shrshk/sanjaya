@@ -1,7 +1,7 @@
 # Sanjaya protocol, version 0
 
-One connection between a host (the Mac) and a client (the phone or iPad). The bytes are the same whether the connection
-is plain (debug builds in phases 2 and 3) or TLS 1.3 (from phase 4).
+One TLS 1.3 connection between a host (the Mac) and a client (the phone or iPad), on TCP port 47800. Each side shows its
+own key and accepts only the other's pinned one. `docs/SECURITY.md` says why.
 
 ## Framing
 
@@ -32,20 +32,28 @@ Every message is a 5-byte header and a payload.
 | `0x10` | `videoConfig` | host | stream `u32`, codec `u8` (1 H.264, 2 HEVC), width `u16`, height `u16`, fps `u8`, set count `u8`, then for each parameter set: length `u16`, bytes |
 | `0x11` | `videoFrame` | host | stream `u32`, frame `u32`, captured `u64`, flags `u8` (bit 0 keyframe), then the NAL units |
 | `0x12` | `keyframeRequest` | client | reason `u8` (0 start, 1 decode error, 2 reconnect, 3 foreground) |
-| `0x20` | `key` | client | usage `u16`, state `u8` (0 up, 1 down) |
+| `0x20` | `key` | client | usage `u16`, state `u8` (0 up, 1 down, 2 repeated) |
 | `0x21` | `pointerMove` | client | dx `f32`, dy `f32` |
 | `0x22` | `button` | client | button `u8` (0 left, 1 right, 2 middle), state `u8` (0 up, 1 down), click count `u8` |
 | `0x23` | `scroll` | client | dx `f32`, dy `f32`, phase `u8` (0 began, 1 changed, 2 ended, 3 cancelled) |
 | `0x24` | `text` | client | UTF-8, 4096 bytes at most |
+| `0x25` | `pointerTo` | client | x `f32`, y `f32`, from 0, 0 at the picture's top left to 1, 1 at its bottom right |
+| `0x40` | `pair` | client | the code from the QR, 16 bytes |
+| `0x41` | `paired` | host | none |
 
-`0x40` to `0x4F` are kept for pairing (phase 4). A host closes the connection when a client sends a host-only message,
-and the other way round.
+A message that makes no sense from that side is ignored once a session runs.
 
 ## Rules
 
-**Session.** Each side sends `hello` first and nothing else until it has the other's. The lower of the two versions is
-used; a side that cannot speak it sends `bye` with reason 1. `bye` reasons: 0 user ended it, 1 version, 2 host going to
+**Session.** The client sends `hello` as soon as TLS is up. The host answers with its own `hello` when it lets the client
+in, and that starts the session. Before it, the host closes the connection on anything but `hello`, `pair`, `ping` and
+`pong`. The lower of the two versions is used; a side that cannot speak it sends `bye` with reason 1. Both sides ping every
+second, and five seconds of silence end the session. A new session replaces the one before it, which gets reason 3. `bye` reasons: 0 user ended it, 1 version, 2 host going to
 sleep, 3 another client took over, 4 protocol error.
+
+**Pairing.** The QR code is `sanjaya://pair?v=0&k=…&c=…&n=…&p=…&a=…`: the host's key fingerprint (SHA-256 of the X9.63
+public key) and the one-time code, both in base64, then its Bonjour name, its port and any number of addresses. The client
+sends `pair` right after `hello`. With the right code the host stores the client's key and answers `paired`, then `hello`.
 
 **Video.** `videoConfig` comes before the first frame and again whenever the codec, size or parameter sets change, with
 a new stream number. The next frame is then a keyframe. NAL units keep the encoder's own form: a 4-byte length, then the

@@ -1,5 +1,6 @@
 import CoreMedia
 import Foundation
+import SanjayaProtocol
 @testable import SanjayaVideo
 import Testing
 import VideoToolbox
@@ -150,4 +151,36 @@ func recordFrames(codec: VideoCodec) throws {
     let folder = URL(filePath: #filePath).deletingLastPathComponent().appending(path: "Recorded")
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
     try JSONEncoder().encode(Picture.encode(codec)).write(to: folder.appending(path: "\(codec).json"))
+}
+
+@Test func aFormatChangeStartsANewStreamAndOldFramesAreIgnored() throws {
+    var sender = VideoSender()
+    var receiver = VideoReceiver()
+    func send(_ frame: EncodedFrame) -> [Message] { sender.messages(for: frame, framesPerSecond: 60) }
+    let hevc = try recording(.hevc), h264 = try recording(.h264)
+    let first = send(hevc[0]), second = send(hevc[1]), changed = send(h264[0])
+    #expect(first.count == 2 && second.count == 1 && changed.count == 2)
+    guard case .videoConfig(let config) = first[0], case .videoFrame(let old) = second[0],
+          case .videoConfig(let newConfig) = changed[0], case .videoFrame(let new) = changed[1] else {
+        Issue.record("wrong messages")
+        return
+    }
+    #expect(config.width == 320 && config.height == 208)
+    #expect(receiver.frame(old) == nil)
+    let took = receiver.take(config)
+    #expect(took)
+    #expect(receiver.frame(old)?.format == hevc[1].format)
+    let tookNew = receiver.take(newConfig)
+    #expect(tookNew)
+    #expect(receiver.frame(old) == nil)
+    #expect(receiver.frame(new)?.units == h264[0].units)
+}
+
+@Test func aSlowNetworkSkipsFramesUntilAKeyframe() {
+    var pacer = VideoPacer()
+    let steps: [(isKeyframe: Bool, backlog: Int)] = [
+        (false, 0), (false, 900_000), (true, 500_000), (false, 50_000), (false, 0), (true, 0), (false, 200_000),
+    ]
+    let choices = steps.map { pacer.choose(isKeyframe: $0.isKeyframe, backlog: $0.backlog) }
+    #expect(choices == [.send, .skip, .skip, .skipAndAskForKeyframe, .skip, .send, .send])
 }

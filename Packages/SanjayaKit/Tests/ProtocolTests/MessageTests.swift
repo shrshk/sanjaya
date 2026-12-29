@@ -1,0 +1,69 @@
+import Foundation
+import SanjayaProtocol
+import Testing
+
+private let everyMessage: [Message] = [
+    .hello(version: 0, role: .client, name: "Phone 📱"),
+    .bye(.replaced),
+    .ping(id: 7, sent: .max),
+    .pong(id: 7, sent: 1, received: 2, replied: 3),
+    .videoConfig(VideoConfig(
+        stream: 2, codec: 2, width: 2940, height: 1912, framesPerSecond: 60, parameterSets: [Data([1]), Data(), Data([2, 3])])),
+    .videoFrame(VideoFrame(stream: 2, number: 9, captured: 123_456_789_012, isKeyframe: true, units: Data([0, 0, 0, 1, 5]))),
+    .keyframeRequest(.foreground),
+    .key(usage: 0xE3, state: .repeated),
+    .pointerMove(dx: -1.5, dy: 300),
+    .pointerTo(x: 0.25, y: 1),
+    .button(.right, isDown: true, clicks: 2),
+    .scroll(dx: 0, dy: -12.25, phase: .ended),
+    .text("naïve 你好 👩‍💻"),
+    .pair(code: Data([9, 8, 7])),
+    .paired,
+]
+
+private func decode(_ bytes: Data) throws -> Message? {
+    let header = try Header(bytes.prefix(Header.size))
+    #expect(header.length == bytes.count - Header.size)
+    return try Message(type: header.type, payload: bytes.dropFirst(Header.size))
+}
+
+@Test(arguments: everyMessage)
+func survivesTheWire(message: Message) throws {
+    #expect(try decode(message.encoded()) == message)
+}
+
+/// Every message cut short is refused or is a shorter valid one. It never crashes and never reads past the end.
+@Test(arguments: everyMessage)
+func cutShortNeverPassesAsTheSame(message: Message) throws {
+    let bytes = message.encoded()
+    let payload = bytes.dropFirst(Header.size)
+    for length in 0..<payload.count {
+        let cut = try? Message(type: bytes[4], payload: payload.prefix(length))
+        #expect(cut != message)
+    }
+}
+
+@Test func theBytesMatchTheDocument() {
+    #expect(Message.key(usage: 0x04, state: .down).encoded() == Data([0, 0, 0, 3, 0x20, 0, 4, 1]))
+    #expect(Message.ping(id: 1, sent: 2).encoded() == Data([0, 0, 0, 12, 0x03, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 2]))
+}
+
+@Test func lengthsOverTheLimitAreRefused() throws {
+    #expect(throws: WireError.tooLong) { try Header(Data([0xFF, 0xFF, 0xFF, 0xFF, 0x11])) }
+    #expect(throws: WireError.tooLong) { try Header(Data([0, 1, 0, 1, 0x24])) }
+    #expect(try Header(Data([0, 1, 0, 1, 0x11])).length == 65537)
+    #expect(throws: WireError.malformed) { try Header(Data([0, 0])) }
+}
+
+@Test func unknownTypesAreSkippedAndBadValuesAreNot() throws {
+    #expect(try Message(type: 0x7F, payload: Data([1, 2])) == nil)
+    #expect(throws: WireError.malformed) { try Message(type: 0x20, payload: Data([0, 4, 9])) }
+    #expect(throws: WireError.malformed) { try Message(type: 0x24, payload: Data([0xFF])) }
+    // A pointer move that is not a number would send the pointer nowhere.
+    #expect(throws: WireError.malformed) { try Message(type: 0x21, payload: Data([0x7F, 0xC0, 0, 0, 0, 0, 0, 0])) }
+}
+
+@Test func longTextIsCutBetweenCharacters() throws {
+    let long = String(repeating: "é", count: 3000)
+    #expect(try decode(Message.text(long).encoded()) == .text(String(repeating: "é", count: 2048)))
+}

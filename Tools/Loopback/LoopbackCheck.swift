@@ -5,10 +5,11 @@ import SanjayaVideo
 /// `Sanjaya Host --loopback-check`: about 25 seconds of the loopback window, with the numbers in a file.
 /// It moves a small square so there is something new in every frame, asks for a keyframe, and changes the resolution
 /// and back. macOS undoes the resolution by itself if the app ends early.
+/// With `--through-unlock` it only watches the stream while someone locks the Mac and unlocks it again.
 /// With `--sleep-display` it also turns the display off and on again, which may lock the Mac.
 @MainActor
 enum LoopbackCheck {
-    static func run(_ host: Host) {
+    static func run(_ host: HostApp) {
         Task {
             let file = FileManager.default.temporaryDirectory.appending(path: "loopback-check.txt")
             var text = ""
@@ -34,6 +35,19 @@ enum LoopbackCheck {
                     let size = display.size.map { "\($0.width)x\($0.height)" } ?? "none"
                     note("\(host.stream.state) | sent \(display.framesSent - before) at \(size) | \(host.stream.stats.line)")
                 }
+            }
+
+            if CommandLine.arguments.contains("--through-unlock") {
+                await watch("before", seconds: 3)
+                note("waiting up to 10 minutes for the Mac to be locked, then as long for it to be unlocked")
+                for _ in 0..<600 where !isLocked { try? await Task.sleep(for: .seconds(1)) }
+                let wasLocked = isLocked
+                for _ in 0..<600 where isLocked { await watch("locked", seconds: 1) }
+                await watch(!wasLocked ? "never locked" : isLocked ? "still locked" : "unlocked", seconds: 6)
+                await noteLayer()
+                note("done")
+                NSApplication.shared.terminate(nil)
+                return
             }
 
             await watch("start", seconds: 6)
@@ -66,6 +80,10 @@ enum LoopbackCheck {
             note("done")
             NSApplication.shared.terminate(nil)
         }
+    }
+
+    private static var isLocked: Bool {
+        (CGSessionCopyCurrentDictionary() as? [String: Any])?["CGSSessionScreenIsLocked"] as? Bool ?? false
     }
 
     private static func set(_ id: CGDirectDisplayID, to mode: CGDisplayMode) {

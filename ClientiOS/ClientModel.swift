@@ -1,0 +1,169 @@
+import Observation
+import SanjayaCrypto
+import SanjayaProtocol
+import SanjayaTransport
+import UIKit
+
+struct SavedMac: Codable, Identifiable, Equatable {
+    var id: Fingerprint { key }
+    let key: Fingerprint
+    let name: String
+    let port: UInt16
+    let addresses: [String]
+}
+
+/// The paired Macs, and the one on the screen.
+@MainActor @Observable
+final class ClientModel {
+    enum State: Equatable { case connecting, connected, waiting }
+
+    private(set) var macs: [SavedMac]
+    private(set) var current: SavedMac?
+    private(set) var state = State.connecting
+    var problem: String?
+
+    @ObservationIgnored let video = VideoSink()
+    @ObservationIgnored private var link: Link?
+    @ObservationIgnored private var attempt: Attempt?
+    @ObservationIgnored private var retry: Task<Void, Never>?
+    @ObservationIgnored private var code: Data?
+    @ObservationIgnored private var failures = 0
+    @ObservationIgnored private var isPaused = false
+    /// Events of an earlier try are ignored.
+    @ObservationIgnored private var tries = 0
+    private static let macsKey = "macs"
+
+    init() {
+        macs = UserDefaults.standard.data(forKey: Self.macsKey)
+            .flatMap { try? JSONDecoder().decode([SavedMac].self, from: $0) } ?? []
+        #if DEBUG
+        // A simulator has no camera to scan with.
+        if let text = UserDefaults.standard.string(forKey: "pair"), pair(text) { return }
+        #endif
+        // With one Mac there is nothing to choose.
+        if macs.count == 1 { open(macs[0]) }
+    }
+
+    /// False when `text` is not a pairing code.
+    func pair(_ text: String) -> Bool {
+        guard let payload = PairingPayload(text) else { return false }
+        code = payload.code
+        open(SavedMac(key: payload.host, name: payload.name, port: payload.port, addresses: payload.addresses))
+        return true
+    }
+
+    func open(_ mac: SavedMac) {
+        current = mac
+        failures = 0
+        connect()
+    }
+
+    func close() {
+        stop()
+        current = nil
+        code = nil
+    }
+
+    func forget(_ mac: SavedMac) {
+        macs.removeAll { $0.key == mac.key }
+        save()
+    }
+
+    func pause() {
+        isPaused = true
+        stop()
+    }
+
+    func resume() {
+        guard isPaused else { return }
+        isPaused = false
+        failures = 0
+        if current != nil { connect() }
+    }
+
+    func send(_ message: Message) { link?.send(message) }
+
+    /// Text of any length, in pieces that fit a message.
+    func type(_ text: String) {
+        var rest = text[...]
+        while !rest.isEmpty {
+            // A character is rarely over 32 bytes, so this stays under the 4096 of one message.
+            send(.text(String(rest.prefix(120))))
+            rest = rest.dropFirst(120)
+        }
+    }
+
+    private func stop() {
+        tries += 1
+        retry?.cancel()
+        attempt?.cancel()
+        attempt = nil
+        link = nil
+        UIApplication.shared.isIdleTimerDisabled = false
+    }
+
+    private func connect() {
+        guard let mac = current, !isPaused else { return }
+        stop()
+        state = .connecting
+        let number = tries
+        var events = HostConnector.Events()
+        let video = video
+        events.connected = { link in
+            video.begin(link)
+            Task { @MainActor in if self.tries == number { self.connected(link, mac) } }
+        }
+        events.message = { video.take($0) }
+        events.ended = { reason in Task { @MainActor in if self.tries == number { self.ended(reason) } } }
+        do {
+            let identity = try DeviceIdentity.stored(in: KeychainItem(service: "com.shrshk.sanjaya", account: "identity"))
+            attempt = try HostConnector.connect(
+                to: [HostConnector.nearby(mac.name)] + mac.addresses.map { HostConnector.address($0, port: mac.port) },
+                host: mac.key, as: identity, name: UIDevice.current.name, code: code, events: events)
+        } catch {
+            close()
+            problem = "This device's key could not be read. Unlock the device and try again."
+        }
+    }
+
+    private func connected(_ link: Link, _ mac: SavedMac) {
+        self.link = link
+        state = .connected
+        failures = 0
+        code = nil
+        macs = macs.filter { $0.key != mac.key } + [mac]
+        save()
+        UIApplication.shared.isIdleTimerDisabled = true
+    }
+
+    private func ended(_ reason: LinkEnd) {
+        let wasPairing = code != nil
+        link = nil
+        switch reason {
+        case .bye(.ended) where wasPairing, .lost("refused") where wasPairing:
+            close()
+            problem = "The Mac did not accept this code. Make a new one there and scan it."
+        case .bye(.ended): close()
+        case .bye(.replaced):
+            close()
+            problem = "Another device took over."
+        case .bye(.version), .bye(.protocolError):
+            close()
+            problem = "The two apps do not understand each other. Update both."
+        case .lost("refused"):
+            close()
+            problem = "The Mac refused this device. If it was removed there, pair it again."
+        case .bye(.hostSleeping), .lost:
+            // On the first try iOS may still be asking about the local network, so going on matters while pairing too.
+            state = .waiting
+            failures += 1
+            let delay = min(0.5 * pow(2, Double(failures - 1)), 5)
+            retry = Task {
+                try? await Task.sleep(for: .seconds(delay))
+                if !Task.isCancelled { connect() }
+            }
+        }
+    }
+
+    private func save() { UserDefaults.standard.set(try? JSONEncoder().encode(macs), forKey: Self.macsKey) }
+}
