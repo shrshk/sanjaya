@@ -1,4 +1,4 @@
-# Hinge protocol, version 0
+# Sanjaya protocol, version 0
 
 One connection between a host (the Mac) and a client (the phone or iPad). The bytes are the same whether the connection
 is plain (debug builds in phases 2 and 3) or TLS 1.3 (from phase 4).

@@ -40,7 +40,7 @@ delay, because a bigger frame also takes longer to send.
 the test Mac, with the signed app:
 
 ```sh
-open -n "build/host/Build/Products/Debug/Hinge Host.app" --args --codec-spike screen
+open -n "build/host/Build/Products/Debug/Sanjaya Host.app" --args --codec-spike screen
 cat "$TMPDIR/codec-spike-screen.txt"
 ```
 
@@ -72,11 +72,15 @@ Sources: [UIHingeInteraction](https://developer.apple.com/documentation/uikit/ui
 
 ### Smaller choices
 
-- **Module names** are `HingeProtocol`, `HingeTransport`, `HingeCrypto` and `HingeVideo`. A module called `Protocol` or
+- **Module names** are `SanjayaProtocol`, `SanjayaTransport`, `SanjayaCrypto` and `SanjayaVideo`. A module called `Protocol` or
   `Transport` clashes too easily.
 - **Keys** travel as USB HID usages, not Mac key codes: they name a physical key, and the Mac's layout picks the character.
 - **The codec spike runs inside the host app** (debug builds only). The Screen Recording permission it needs is then the
   one phase 1 needs, so the owner grants it once.
 - **Signing** is ad-hoc unless `Config/Local.xcconfig` names a team. macOS ties the permission to the signature, so an
   ad-hoc build loses it at every rebuild.
-- **The name** Hinge is a placeholder until phase 9's trademark check. A well-known dating app has it.
+- **The name** is Sanjaya. In the Mahabharata he is given divine sight and tells the king, in his palace, what happens on
+  a far-off battlefield. The plan calls the app Hinge, which is also a well-known dating app. On 2026-12-29 the US App
+  Store had two Bhagavad Gita apps with Sanjaya in the name and no remote desktop app. Phase 9 still does the real
+  trademark check. The plan's `HINGE_PRIVATE_API` is `SANJAYA_PRIVATE_API` here, and its `_hinge._tcp` is
+  `_sanjaya._tcp`.

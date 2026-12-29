@@ -1,4 +1,4 @@
-name: Hinge
+name: Sanjaya
 options:
   bundleIdPrefix: com.shrshk
   deploymentTarget:
@@ -9,8 +9,8 @@ configFiles:
   Debug: Config/Base.xcconfig
   Release: Config/Base.xcconfig
 packages:
-  HingeKit:
-    path: Packages/HingeKit
+  SanjayaKit:
+    path: Packages/SanjayaKit
 targets:
   HostMac:
     type: application
@@ -20,8 +20,8 @@ targets:
       - Tools/CodecSpike
     settings:
       base:
-        PRODUCT_NAME: Hinge Host
-        PRODUCT_BUNDLE_IDENTIFIER: com.shrshk.hinge.host
+        PRODUCT_NAME: Sanjaya Host
+        PRODUCT_BUNDLE_IDENTIFIER: com.shrshk.sanjaya.host
         ENABLE_HARDENED_RUNTIME: YES
     info:
       path: build/HostMac-Info.plist
@@ -30,8 +30,8 @@ targets:
         CFBundleVersion: "1"
         LSUIElement: true
     dependencies:
-      - package: HingeKit
-        products: [HingeProtocol, HingeTransport, HingeCrypto, HingeVideo]
+      - package: SanjayaKit
+        products: [SanjayaProtocol, SanjayaTransport, SanjayaCrypto, SanjayaVideo]
     scheme: {}
   ClientiOS:
     type: application
@@ -39,8 +39,8 @@ targets:
     sources: [ClientiOS]
     settings:
       base:
-        PRODUCT_NAME: Hinge
-        PRODUCT_BUNDLE_IDENTIFIER: com.shrshk.hinge
+        PRODUCT_NAME: Sanjaya
+        PRODUCT_BUNDLE_IDENTIFIER: com.shrshk.sanjaya
         TARGETED_DEVICE_FAMILY: "1,2"
     info:
       path: build/ClientiOS-Info.plist
@@ -54,6 +54,6 @@ targets:
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
     dependencies:
-      - package: HingeKit
-        products: [HingeProtocol, HingeTransport, HingeCrypto, HingeVideo]
+      - package: SanjayaKit
+        products: [SanjayaProtocol, SanjayaTransport, SanjayaCrypto, SanjayaVideo]
     scheme: {}

@@ -1,13 +1,13 @@
 #if DEBUG
 import AppKit
-import HingeVideo
+import SanjayaVideo
 @preconcurrency import ScreenCaptureKit
 import VideoToolbox
 
 /// Phase 0, spike A: H.264 against HEVC for encode time and picture quality.
 ///
-///     Hinge Host --codec-spike drawn     frames drawn here, no permission needed
-///     Hinge Host --codec-spike screen    the main display through SCStream, covered by a page of scrolling text
+///     Sanjaya Host --codec-spike drawn     frames drawn here, no permission needed
+///     Sanjaya Host --codec-spike screen    the main display through SCStream, covered by a page of scrolling text
 ///
 /// The report goes to standard output and to codec-spike-<mode>.txt in the temporary folder, with one .mov per run.
 enum CodecSpike {
@@ -149,7 +149,7 @@ enum SpikeError: Error, CustomStringConvertible {
         switch self {
         case .videoToolbox(let call, let status): "\(call) returned \(status)"
         case .needsScreenRecording:
-            "turn on Hinge Host in System Settings > Privacy & Security > Screen & System Audio Recording, then run again"
+            "turn on Sanjaya Host in System Settings > Privacy & Security > Screen & System Audio Recording, then run again"
         case .noDisplay: "no main display"
         }
     }
@@ -166,7 +166,7 @@ struct Frame: @unchecked Sendable {
 
 /// Hands complete frames from SCStream to the encoder.
 private final class StreamOutput: NSObject, SCStreamOutput, @unchecked Sendable {
-    let queue = DispatchQueue(label: "hinge.codec-spike.capture", qos: .userInteractive)
+    let queue = DispatchQueue(label: "sanjaya.codec-spike.capture", qos: .userInteractive)
     private let encoder: SpikeEncoder
     private var count = 0
 

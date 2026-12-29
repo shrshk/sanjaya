@@ -1,13 +1,13 @@
 import SwiftUI
 
 @main
-struct HingeApp: App {
+struct SanjayaApp: App {
     var body: some Scene {
         WindowGroup {
             ContentUnavailableView(
                 "No Macs yet",
                 systemImage: "desktopcomputer",
-                description: Text("Macs running Hinge Host will show up here.")
+                description: Text("Macs running Sanjaya Host will show up here.")
             )
         }
     }

@@ -1,6 +1,6 @@
 CONFIG ?= Debug
-XCODEBUILD = xcodebuild -project Hinge.xcodeproj -configuration $(CONFIG) -quiet
-HOST_APP = build/host/Build/Products/$(CONFIG)/Hinge Host.app
+XCODEBUILD = xcodebuild -project Sanjaya.xcodeproj -configuration $(CONFIG) -quiet
+HOST_APP = build/host/Build/Products/$(CONFIG)/Sanjaya Host.app
 
 .PHONY: gen build build-host build-client test codec-spike
 
@@ -18,8 +18,8 @@ build-client: gen
 	$(XCODEBUILD) -scheme ClientiOS -derivedDataPath build/client -destination 'generic/platform=iOS Simulator' build
 
 test:
-	swift test --package-path Packages/HingeKit
+	swift test --package-path Packages/SanjayaKit
 
 # H.264 against HEVC on drawn frames. Needs no permission. docs/DECISIONS.md has the run on the real screen.
 codec-spike: build-host
-	"$(HOST_APP)/Contents/MacOS/Hinge Host" --codec-spike drawn
+	"$(HOST_APP)/Contents/MacOS/Sanjaya Host" --codec-spike drawn

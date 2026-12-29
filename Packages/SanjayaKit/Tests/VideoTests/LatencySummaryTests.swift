@@ -1,4 +1,4 @@
-import HingeVideo
+import SanjayaVideo
 import Testing
 
 @Test func ranksUnsortedSamples() {

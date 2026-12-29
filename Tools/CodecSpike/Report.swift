@@ -1,6 +1,6 @@
 #if DEBUG
 import AVFoundation
-import HingeVideo
+import SanjayaVideo
 
 /// The spike's table, on standard output and in a file, because an app started with `open` has no terminal.
 @MainActor

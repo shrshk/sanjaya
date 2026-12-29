@@ -1,10 +1,12 @@
-# Hinge
+# Sanjaya
 
 Use a Mac from an iPhone or iPad. The top half shows the Mac's screen, the bottom half is a Mac keyboard that is also a
 trackpad. On a folding iPhone the two halves meet at the fold.
 
+Sanjaya, in the Mahabharata, is given the sight to describe a far-off battlefield to a king who stays in his palace.
+
 **Early work: nothing to use yet.** Phase 0 is here: both apps build, the codec is measured and the protocol is written
-down. "Hinge" is a working name.
+down.
 
 - **No accounts, servers or analytics.** The phone talks to the Mac directly, on the local network or over your own
   Tailscale network.

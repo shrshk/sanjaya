@@ -6,16 +6,16 @@ enum Main {
         #if DEBUG
         if let mode = CodecSpike.requestedMode { CodecSpike.run(mode) }
         #endif
-        HingeHostApp.main()
+        SanjayaHostApp.main()
     }
 }
 
-struct HingeHostApp: App {
+struct SanjayaHostApp: App {
     var body: some Scene {
-        MenuBarExtra("Hinge", systemImage: "rectangle.on.rectangle") {
+        MenuBarExtra("Sanjaya", systemImage: "rectangle.on.rectangle") {
             Text("Not sharing")
             Divider()
-            Button("Quit Hinge") { NSApplication.shared.terminate(nil) }
+            Button("Quit Sanjaya") { NSApplication.shared.terminate(nil) }
                 .keyboardShortcut("q")
         }
     }
