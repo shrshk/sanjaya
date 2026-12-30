@@ -211,3 +211,44 @@ private func typed(_ usage: UInt16) -> [Message] { [.key(usage: usage, state: .d
     }
     #expect(Set(layout.keys.map(\.key)).count == layout.keys.count)
 }
+
+// MARK: The plain trackpad
+
+/// Plays touches on no key: (finger, x, time) down, then the same up.
+private func trackpad(down: [(Int, CGFloat, Double)], up: [(Int, Double)], holdUntil: Double? = nil) -> [Message] {
+    var reader = TouchReader()
+    var output: [TouchReader.Output] = []
+    for (id, x, time) in down { output += reader.began(id, at: CGPoint(x: x, y: 50), on: nil, time: time) }
+    if let holdUntil { output += reader.advance(to: holdUntil) }
+    for (id, time) in up { output += reader.ended(id, time: time) }
+    return output.compactMap { if case .send(let message) = $0 { message } else { nil } }
+}
+
+private func clicked(_ button: MouseButton, _ count: UInt8 = 1) -> [Message] {
+    [.button(button, isDown: true, clicks: count), .button(button, isDown: false, clicks: count)]
+}
+
+@Test func aTapOnTheTrackpadClicksAndASecondOneDoubleClicks() {
+    var reader = TouchReader()
+    var sent: [TouchReader.Output] = []
+    for (id, time) in [(1, 0.0), (2, 0.2)] {
+        sent += reader.began(id, at: .zero, on: nil, time: time)
+        sent += reader.ended(id, time: time + 0.05)
+    }
+    #expect(sent.filter { $0 != .tick } == (clicked(.left) + clicked(.left, 2)).map { .send($0) })
+}
+
+@Test func twoFingersFarApartOnTheTrackpadRightClick() {
+    #expect(trackpad(down: [(1, 50, 0), (2, 350, 0.1)], up: [(1, 0.15), (2, 0.18)]) == clicked(.right))
+}
+
+@Test func aFingerRestingOnTheTrackpadDoesNotClick() {
+    #expect(trackpad(down: [(1, 50, 0)], up: [(1, 1)], holdUntil: 0.5) == [])
+}
+
+@Test func twoFingersFarApartOnTheTrackpadScroll() {
+    var reader = TouchReader()
+    _ = reader.began(1, at: CGPoint(x: 50, y: 50), on: nil, time: 0)
+    _ = reader.began(2, at: CGPoint(x: 350, y: 50), on: nil, time: 0.02)
+    #expect(reader.moved(1, to: CGPoint(x: 50, y: 70), time: 0.05) == [.send(.scroll(dx: 0, dy: 0, phase: .began))])
+}

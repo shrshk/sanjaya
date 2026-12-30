@@ -9,6 +9,8 @@ import SanjayaProtocol
 /// - a tapped modifier stays down for the next key or click, and a held one works like on a real keyboard;
 /// - the mouse buttons go down and up with the finger, so another finger can drag.
 ///
+/// A touch on no key is on the plain trackpad. There a tap clicks, and two fingers belong together however far apart.
+///
 /// It has no clock and no views, so tests can drive it. Times are in seconds.
 public struct TouchReader {
     public enum Output: Equatable, Sendable {
@@ -26,6 +28,8 @@ public struct TouchReader {
     /// Two fingers this close, down this near in time, belong together. Fast typing with two thumbs is further apart.
     static let pairDistance: CGFloat = 130
     static let pairDelay = 0.07
+    /// Nobody types on the plain trackpad, so its two fingers may land less exactly together.
+    static let trackpadPairDelay = 0.15
 
     private enum Part: Equatable {
         case undecided
@@ -75,7 +79,7 @@ public struct TouchReader {
             let button = key?.action == .click ? MouseButton.left : .right
             touch.part = .mouse(button)
             output = [.send(.button(button, isDown: true, clicks: countClick(button, time))), .tick]
-        } else if let other = touches.first(where: { $0.value.part == .pointer && near($0.value.last, point) })?.key {
+        } else if let other = touches.first(where: { $0.value.part == .pointer && isBeside($0.value, $0.value.last, key, point) })?.key {
             // A second finger beside one that is moving the pointer.
             touches[other]?.part = .scrolling
             touch.part = .scrolling
@@ -142,7 +146,7 @@ public struct TouchReader {
                 return []
             }
             touches[id] = nil
-            return type(touch.key)
+            return touch.key == nil ? click(time) : type(touch.key)
         case .armed:
             touches[id] = nil
             return type(touch.key)
@@ -228,6 +232,13 @@ public struct TouchReader {
         return [.send(.key(usage: usage, state: .down)), .send(.key(usage: usage, state: .up)), .tick] + useUpLatched()
     }
 
+    private mutating func click(_ time: Double) -> [Output] {
+        let count = countClick(.left, time)
+        return [
+            .send(.button(.left, isDown: true, clicks: count)), .send(.button(.left, isDown: false, clicks: count)), .tick,
+        ] + useUpLatched()
+    }
+
     private mutating func useUpLatched() -> [Output] {
         modifiersUsed = true
         return latched.sorted().flatMap { release($0) }
@@ -244,17 +255,19 @@ public struct TouchReader {
         return clicks
     }
 
-    private func near(_ a: CGPoint, _ b: CGPoint) -> Bool { hypot(a.x - b.x, a.y - b.y) < Self.pairDistance }
+    private func isBeside(_ touch: Touch, _ place: CGPoint, _ key: Key?, _ point: CGPoint) -> Bool {
+        (touch.key == nil && key == nil) || hypot(place.x - point.x, place.y - point.y) < Self.pairDistance
+    }
 
     /// Another finger beside this one that has not become something else.
     private func partner(of id: Int) -> Int? {
         guard let touch = touches[id] else { return nil }
-        return touches.first { $0.key != id && [.undecided, .lifted].contains($0.value.part) && near($0.value.start, touch.start) }?.key
+        return touches.first { $0.key != id && [.undecided, .lifted].contains($0.value.part) && isBeside($0.value, $0.value.start, touch.key, touch.start) }?.key
     }
 
     private func arrivedTogether(_ a: Int, _ b: Int) -> Bool {
         guard let a = touches[a], let b = touches[b] else { return false }
-        return abs(a.began - b.began) <= Self.pairDelay
+        return abs(a.began - b.began) <= (a.key == nil && b.key == nil ? Self.trackpadPairDelay : Self.pairDelay)
     }
 
     /// Slow fingers are precise and quick ones cover ground.

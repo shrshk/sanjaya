@@ -6,6 +6,8 @@ import SwiftUI
 struct SessionView: View {
     let model: ClientModel
     let mac: SavedMac
+    @AppStorage("showsKeyboard") private var showsKeyboard = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         halves
@@ -44,8 +46,19 @@ struct SessionView: View {
 
     private var controls: some View {
         VStack(spacing: 0) {
-            SessionBar(model: model, mac: mac)
-            KeyboardSurface(send: model.send, isOn: model.state == .connected)
+            SessionBar(model: model, mac: mac, showsKeyboard: $showsKeyboard)
+            ZStack {
+                if showsKeyboard {
+                    KeyboardSurface(send: model.send, isOn: model.state == .connected)
+                        .transition(reduceMotion ? .opacity : .move(edge: .bottom))
+                        .zIndex(1)
+                } else {
+                    TrackpadSurface(send: model.send, isOn: model.state == .connected)
+                        .transition(reduceMotion ? .opacity : .scale(scale: 0.92).combined(with: .opacity))
+                }
+            }
+            .clipped()
+            .animation(.snappy(duration: 0.3), value: showsKeyboard)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
@@ -54,6 +67,7 @@ struct SessionView: View {
 private struct SessionBar: View {
     let model: ClientModel
     let mac: SavedMac
+    @Binding var showsKeyboard: Bool
     @State private var numbers = VideoSink.Numbers()
     @AppStorage("showsNumbers") private var showsNumbers = true
 
@@ -68,6 +82,15 @@ private struct SessionBar: View {
                 Task { @MainActor in texts.forEach(model.type) }
             }
             .labelStyle(.iconOnly).controlSize(.mini).disabled(model.state != .connected)
+            Button { showsKeyboard.toggle() } label: {
+                Label(
+                    showsKeyboard ? "Show trackpad" : "Show keyboard",
+                    systemImage: showsKeyboard ? "keyboard.chevron.compact.down" : "keyboard")
+                    .font(.title3)
+                    .frame(width: 48, height: 34)
+                    .contentShape(.rect)
+            }
+            .foregroundStyle(.primary)
         }
         .labelStyle(.iconOnly)
         .foregroundStyle(.secondary)

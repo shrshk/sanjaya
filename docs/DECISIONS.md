@@ -2,6 +2,16 @@
 
 Newest first within a phase. The plan is `PLAN.md`; this file wins where they differ.
 
+## Trackpad first, 2026-12-30
+
+The owner asked for this after using the app. The plan has one surface that is both keyboard and trackpad.
+
+- **The lower half opens as a plain trackpad**, and a button slides the keyboard over it. The app remembers the last
+  choice.
+- **The keyboard still moves the pointer**, so nobody has to switch back in the middle of typing.
+- **A tap on the plain trackpad clicks.** Two fingers belong together there however far apart they are, because nobody
+  types on it.
+
 ## Less delay, 2026-12-29
 
 After the first session on the real phone, which the owner found too slow. The log of that session showed encode p50 at
