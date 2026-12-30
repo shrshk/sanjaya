@@ -5,6 +5,7 @@ import SanjayaProtocol
 ///
 /// - a tap types the key under it, and a drag moves the pointer;
 /// - two fingers close together scroll, or right-click when they only tap;
+/// - three fingers swipe: sideways to the next desktop, up for Mission Control;
 /// - holding a key until it buzzes and then dragging drags with the mouse button down. Arrows and delete repeat instead;
 /// - a tapped modifier stays down for the next key or click, and a held one works like on a real keyboard;
 /// - the mouse buttons go down and up with the finger, so another finger can drag.
@@ -17,7 +18,7 @@ public struct TouchReader {
         case send(Message)
         /// A key took: a light tick.
         case tick
-        /// Holding has turned into dragging: a stronger one.
+        /// Holding has turned into dragging, or a swipe took: a stronger one.
         case grab
     }
 
@@ -31,11 +32,15 @@ public struct TouchReader {
     /// Nobody types on the plain trackpad, so its two fingers may land less exactly together.
     static let trackpadPairDelay = 0.15
 
+    /// Three fingers that land within this time may swipe, and do once they have gone this far together.
+    static let swipeDelay = 0.3
+    static let swipeDistance: CGFloat = 40
+
     private enum Part: Equatable {
         case undecided
         /// Held long enough to drag, but not moved yet.
         case armed
-        case pointer, scrolling, dragging, repeating, mouse(MouseButton), modifier(wasLatched: Bool)
+        case pointer, scrolling, swiping, dragging, repeating, mouse(MouseButton), modifier(wasLatched: Bool)
         /// Lifted, waiting to see whether its partner makes it a two-finger tap.
         case lifted
     }
@@ -59,6 +64,8 @@ public struct TouchReader {
     private var modifiersUsed = false
     private var lastClick = -10.0
     private var clicks: UInt8 = 0
+    /// How far the three fingers have gone together. Nil once the swipe took, so that one swipe is one desktop.
+    private var swiped: CGVector? = .zero
     /// The Mac may still be coasting from the last scroll.
     private var mayCoast = false
     /// Slower than this when the fingers lift means they had stopped.
@@ -68,7 +75,7 @@ public struct TouchReader {
     public init() {}
 
     /// Keys to draw as pressed.
-    public var pressed: Set<Key> { Set(touches.values.filter { $0.part != .pointer && $0.part != .scrolling }.compactMap(\.key)) }
+    public var pressed: Set<Key> { Set(touches.values.filter { ![.pointer, .scrolling, .swiping].contains($0.part) }.compactMap(\.key)) }
     public var heldModifiers: Set<UInt16> { modifiersDown }
     /// Whether `advance` has anything to do.
     public var needsTime: Bool { touches.values.contains { [.undecided, .repeating].contains($0.part) } }
@@ -89,6 +96,12 @@ public struct TouchReader {
             let button = key?.action == .click ? MouseButton.left : .right
             touch.part = .mouse(button)
             output = [.send(.button(button, isDown: true, clicks: countClick(button, time))), .tick]
+        } else if touches.values.contains(where: { $0.part == .swiping }) {
+            touch.part = .swiping
+        } else if let others = swipers(with: touch), others.contains(where: { touches[$0]?.part != .undecided }) || key == nil {
+            // Fingers rarely land at once, so the first ones may already point or scroll.
+            touch.part = .swiping
+            output = startSwipe(others)
         } else if let other = touches.first(where: { $0.value.part == .pointer && isBeside($0.value, $0.value.last, key, point) })?.key {
             // A second finger beside one that is moving the pointer.
             touches[other]?.part = .scrolling
@@ -105,6 +118,12 @@ public struct TouchReader {
         let isFar = hypot(point.x - touch.start.x, point.y - touch.start.y) > Self.slop
         switch touch.part {
         case .undecided where isFar:
+            if let others = swipers(with: touch, id) {
+                touch.part = .swiping
+                touch.last = point
+                output = startSwipe(others)
+                break
+            }
             if let partner = partner(of: id) {
                 touch.part = .scrolling
                 touches[partner]?.part = .scrolling
@@ -126,6 +145,9 @@ public struct TouchReader {
             // A finger on a mouse button may also move the pointer, once it clearly means to.
             if case .mouse = touch.part, !isFar { break }
             output = [move(from: touch.last, to: point, seconds: time - touch.moved)]
+            touch.last = point
+        case .swiping:
+            output = swipe(by: CGVector(dx: (point.x - touch.last.x) / 3, dy: (point.y - touch.last.y) / 3))
             touch.last = point
         case .scrolling:
             // Both fingers report, so each counts for half.
@@ -163,7 +185,7 @@ public struct TouchReader {
         case .armed:
             touches[id] = nil
             return type(touch.key)
-        case .pointer, .lifted:
+        case .pointer, .lifted, .swiping:
             touches[id] = nil
             return []
         case .scrolling:
@@ -271,6 +293,41 @@ public struct TouchReader {
         clicks = button == .left && time - lastClick < 0.4 ? min(clicks + 1, 3) : 1
         lastClick = button == .left ? time : -10
         return clicks
+    }
+
+    /// The two other fingers that make three with this one, if they came down with it and are not doing something else.
+    private func swipers(with touch: Touch, _ id: Int? = nil) -> [Int]? {
+        let others = touches.filter {
+            $0.key != id && [.undecided, .pointer, .scrolling].contains($0.value.part)
+                && abs($0.value.began - touch.began) <= Self.swipeDelay
+        }
+        return others.count == 2 ? Array(others.keys) : nil
+    }
+
+    private mutating func startSwipe(_ others: [Int]) -> [Output] {
+        let wasScrolling = others.contains { touches[$0]?.part == .scrolling }
+        for other in others { touches[other]?.part = .swiping }
+        swiped = .zero
+        return wasScrolling ? [.send(.scroll(dx: 0, dy: 0, phase: .cancelled))] : []
+    }
+
+    /// Presses the Mac's own shortcuts. The desktops follow the fingers: swiping left brings the one on the right.
+    private mutating func swipe(by distance: CGVector) -> [Output] {
+        guard var total = swiped else { return [] }
+        total.dx += distance.dx
+        total.dy += distance.dy
+        swiped = total
+        guard hypot(total.dx, total.dy) >= Self.swipeDistance else { return [] }
+        swiped = nil
+        let left: UInt16 = 0x50, right: UInt16 = 0x4F, up: UInt16 = 0x52, control: UInt16 = 0xE0
+        let isSideways = abs(total.dx) > abs(total.dy)
+        guard isSideways || total.dy < 0 else { return [] }
+        let arrow = isSideways ? (total.dx < 0 ? right : left) : up
+        // Any other modifier would make it a different shortcut.
+        return modifiersDown.sorted().flatMap { release($0) } + [
+            .send(.key(usage: control, state: .down)), .send(.key(usage: arrow, state: .down)),
+            .send(.key(usage: arrow, state: .up)), .send(.key(usage: control, state: .up)), .grab,
+        ]
     }
 
     private func isBeside(_ touch: Touch, _ place: CGPoint, _ key: Key?, _ point: CGPoint) -> Bool {

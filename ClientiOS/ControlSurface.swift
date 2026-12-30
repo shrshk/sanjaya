@@ -125,7 +125,7 @@ final class ControlView: TouchSurface {
             default: break
             }
         }
-        // Holding has taken hold of something: the light stays bigger until the finger lifts.
+        // Holding or swiping has taken hold of something: the light stays bigger until the finger lifts.
         if outputs.contains(.grab) { lights.values.forEach { $0.setValue(1.35, forKeyPath: "transform.scale") } }
     }
 

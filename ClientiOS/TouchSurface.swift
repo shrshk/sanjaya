@@ -36,6 +36,9 @@ class TouchSurface: UIView {
 
     required init?(coder: NSCoder) { nil }
 
+    /// Keeps the system's three-finger undo and copy gestures away from ours.
+    override var editingInteractionConfiguration: UIEditingInteractionConfiguration { .none }
+
     func key(at point: CGPoint) -> Key? { nil }
     /// Called after every touch, with what came out of it.
     func changed(_ outputs: [TouchReader.Output]) {}

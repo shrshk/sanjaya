@@ -26,6 +26,8 @@ He is also the king's charioteer, so the eye in the logo has a wheel in it. The 
 | Drag | Moves the pointer, and the keys fade |
 | Drag with two fingers | Scrolls |
 | Tap with two fingers | Right-clicks |
+| Swipe left or right with three fingers | Goes to the next or previous desktop |
+| Swipe up with three fingers | Opens Mission Control, and closes it again |
 | Hold until it buzzes, then drag | Drags. Arrows and delete repeat instead |
 | Tap ⌘, ⌥, ⌃, ⇧ or fn | Keeps it down for the next key or click |
 

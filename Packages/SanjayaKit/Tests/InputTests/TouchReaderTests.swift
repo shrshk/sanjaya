@@ -288,3 +288,55 @@ private func clicked(_ button: MouseButton, _ count: UInt8 = 1) -> [Message] {
     hand.take(hand.reader.ended(3, time: 2.05))
     #expect(hand.sent == [.key(usage: command, state: .down)] + clicked(.left) + [.key(usage: command, state: .up)])
 }
+
+/// Three fingers that land one after another and go the same way.
+private func swipe(on key: Key? = nil, x: CGFloat, y: CGFloat, latched: UInt16? = nil) -> [Message] {
+    var reader = TouchReader(), output: [TouchReader.Output] = []
+    if let latched {
+        output += reader.began(9, at: .zero, on: layout.keys.first { $0.key.usage == latched }!.key, time: -1)
+        output += reader.ended(9, time: -0.9)
+    }
+    let starts = [CGPoint(x: 200, y: 200), CGPoint(x: 290, y: 180), CGPoint(x: 380, y: 200)]
+    for (id, start) in starts.enumerated() { output += reader.began(id, at: start, on: key, time: Double(id) * 0.02) }
+    for step in 1...10 {
+        for (id, start) in starts.enumerated() {
+            let part = CGFloat(step) / 10
+            output += reader.moved(id, to: CGPoint(x: start.x + x * part, y: start.y + y * part), time: 0.05 + Double(step) * 0.01)
+        }
+    }
+    for id in starts.indices { output += reader.ended(id, time: 0.2) }
+    return output.compactMap { if case .send(let message) = $0 { message } else { nil } }
+}
+
+private func withControl(_ usage: UInt16) -> [Message] {
+    [.key(usage: 0xE0, state: .down)] + typed(usage) + [.key(usage: 0xE0, state: .up)]
+}
+
+@Test func threeFingersSwitchOneDesktopPerSwipe() {
+    #expect(swipe(x: -200, y: 20) == withControl(0x4F))
+    #expect(swipe(x: 200, y: 20) == withControl(0x50))
+    #expect(swipe(x: 10, y: -150) == withControl(0x52))
+    #expect(swipe(x: 10, y: 150) == [])
+    #expect(swipe(x: -15, y: 0) == [])
+}
+
+@Test func threeFingersSwipeOverTheKeysAndTypeNothing() {
+    #expect(swipe(on: key(a).key, x: -200, y: 0) == withControl(0x4F))
+}
+
+@Test func aSwipeLetsGoOfATappedModifierFirst() {
+    #expect(swipe(x: -200, y: 0, latched: command)
+        == [.key(usage: command, state: .down), .key(usage: command, state: .up)] + withControl(0x4F))
+}
+
+@Test func aLateThirdFingerTurnsAScrollIntoASwipe() {
+    var reader = TouchReader(), output: [TouchReader.Output] = []
+    output += reader.began(1, at: CGPoint(x: 300, y: 100), on: nil, time: 0)
+    output += reader.began(2, at: CGPoint(x: 400, y: 100), on: nil, time: 0.01)
+    output += reader.moved(1, to: CGPoint(x: 285, y: 100), time: 0.03)
+    output += reader.began(3, at: CGPoint(x: 500, y: 100), on: nil, time: 0.05)
+    for id in 1...3 { output += reader.moved(id, to: CGPoint(x: 200 + CGFloat(id) * 100 - 130, y: 100), time: 0.1) }
+    for id in 1...3 { output += reader.ended(id, time: 0.12) }
+    let sent = output.compactMap { if case .send(let message) = $0 { message } else { nil } }
+    #expect(sent == [.scroll(dx: 0, dy: 0, phase: .began), .scroll(dx: 0, dy: 0, phase: .cancelled)] + withControl(0x4F))
+}
