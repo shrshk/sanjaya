@@ -30,6 +30,7 @@ final class HostDelegate: NSObject, NSApplicationDelegate {
             LoopbackCheck.run(host)
             return
         }
+        if CommandLine.arguments.contains("--text-size-check") { return TextSizeCheck.run() }
         if CommandLine.arguments.contains("--input-check") { return InputCheck.run() }
         #endif
         host.session.start()

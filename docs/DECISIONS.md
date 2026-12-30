@@ -2,6 +2,15 @@
 
 Newest first within a phase. The plan is `PLAN.md`; this file wins where they differ.
 
+## Larger text, 2026-12-30
+
+- **The Mac's display switches to one of its own smaller sizes** while the phone is connected. Everything gets larger at once,
+  in every app, with a public API. Resizing single windows would not make their text larger, only show less around them. A
+  virtual display could also take the phone's exact shape, but needs a private API.
+- **The change is made for this app only**, so macOS undoes it if the app quits or crashes.
+- **Windows go back where they were**, unless the user moved them meanwhile. Accessibility only tells about the desktops in
+  view, so macOS decides about windows on the others.
+
 ## Less delay on real Wi-Fi, 2026-12-30
 
 The first long session with a phone showed 0.6 to 2.3 s of delay for its first 25 s, at 1 to 5 frames a second, and spikes of

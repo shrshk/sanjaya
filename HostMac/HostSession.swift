@@ -27,6 +27,7 @@ final class HostSession {
     @ObservationIgnored private var cursor: CursorWatcher?
     @ObservationIgnored private var apps: AppWatcher?
     @ObservationIgnored private let focus = TextFocusWatcher()
+    @ObservationIgnored private let sizer = TextSizer()
     private let gate = OSAllocatedUnfairLock<FrameGate?>(initialState: nil)
     private let more = OSAllocatedUnfairLock<(@Sendable () -> Void)?>(initialState: nil)
     @ObservationIgnored private let log = Logger(subsystem: "com.shrshk.sanjaya", category: "session")
@@ -99,6 +100,7 @@ final class HostSession {
             case .pictureSpace(let width, let height):
                 Task { @MainActor in self.fit(width: Int(width), height: Int(height)) }
             case .bringForward(let app): Task { @MainActor in AppWatcher.bringForward(app) }
+            case .textSize(let size): Task { @MainActor in self.sizer.set(size) }
             default:
                 injector.take(message)
                 if case .button(.left, isDown: false, _) = message { focus.clicked() }
@@ -151,6 +153,8 @@ final class HostSession {
         apps?.stop()
         apps = nil
         focus.stop()
+        // A phone that lost the network is usually back within seconds, and changing the display twice would only flicker.
+        if case .lost = reason { sizer.end(after: .seconds(10)) } else { sizer.end(after: .zero) }
         if let awake { ProcessInfo.processInfo.endActivity(awake) }
         awake = nil
     }

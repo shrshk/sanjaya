@@ -27,6 +27,7 @@ private let everyMessage: [Message] = [
     .apps([OpenApp(id: 501, name: "Notes", isFront: true), OpenApp(id: 70_000, name: "", isFront: false)]),
     .appIcon(app: 501, png: Data([0x89, 0x50])),
     .bringForward(app: 501),
+    .textSize(.larger),
 ]
 
 private func decode(_ bytes: Data) throws -> Message? {

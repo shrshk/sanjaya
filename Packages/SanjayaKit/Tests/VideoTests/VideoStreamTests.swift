@@ -283,3 +283,15 @@ private func noise(_ width: Int, _ height: Int, _ seed: UInt64) throws -> CVPixe
     let usual = quick.suffix(12).reduce(0, +) / 12
     #expect(slow.suffix(12).reduce(0, +) / 12 < usual * 3 / 2)
 }
+
+@Test func largerTextKeepsTheShapeAndTheSharpness() {
+    func sharp(_ width: Int, _ height: Int) -> DisplaySize { DisplaySize(width: width, height: height, pixelWidth: width * 2) }
+    // What a MacBook Air offers, and two that are not sharp.
+    let sizes = [
+        sharp(960, 600), sharp(1024, 640), sharp(1024, 666), sharp(1280, 800), sharp(1280, 832), sharp(1470, 956), sharp(1710, 1112),
+        DisplaySize(width: 1024, height: 666, pixelWidth: 1024), DisplaySize(width: 1280, height: 832, pixelWidth: 1280),
+    ]
+    #expect(displaySize(withTextScaledBy: 1.15, from: sharp(1470, 956), in: sizes) == sharp(1280, 832))
+    #expect(displaySize(withTextScaledBy: 1.44, from: sharp(1470, 956), in: sizes) == sharp(1024, 666))
+    #expect(displaySize(withTextScaledBy: 1.15, from: sharp(1024, 666), in: sizes) == nil)
+}

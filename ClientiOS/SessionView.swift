@@ -57,12 +57,18 @@ struct SessionView: View {
 
 /// Along the fold: the Mac's open apps, and what is not on a Mac keyboard.
 private struct SessionBar: View {
-    let model: ClientModel
+    @Bindable var model: ClientModel
     @Binding var showsNumbers: Bool
 
     var body: some View {
         HStack(spacing: 10) {
             Menu {
+                Picker("Text size", systemImage: "textformat.size", selection: $model.textSize) {
+                    Text("Normal").tag(TextSize.normal)
+                    Text("Large").tag(TextSize.large)
+                    Text("Larger").tag(TextSize.larger)
+                }
+                .pickerStyle(.menu)
                 Toggle("Show delay", systemImage: "speedometer", isOn: $showsNumbers)
                 Button("Disconnect", systemImage: "xmark") { model.close() }
             } label: {

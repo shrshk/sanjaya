@@ -24,6 +24,14 @@ final class ClientModel {
     private(set) var icons: [Int32: UIImage] = [:]
     /// Whether the lower half shows its keys or is a bare trackpad.
     private(set) var showsKeys = false
+    /// How large the Mac shows everything while this device is connected.
+    var textSize = TextSize(rawValue: UInt8(clamping: UserDefaults.standard.integer(forKey: ClientModel.textSizeKey))) ?? .normal {
+        didSet {
+            guard textSize != oldValue else { return }
+            UserDefaults.standard.set(Int(textSize.rawValue), forKey: Self.textSizeKey)
+            send(.textSize(textSize))
+        }
+    }
     var problem: String?
 
     @ObservationIgnored let video = VideoSink()
@@ -41,6 +49,7 @@ final class ClientModel {
     /// Events of an earlier try are ignored.
     @ObservationIgnored private var tries = 0
     private static let macsKey = "macs"
+    private static let textSizeKey = "textSize"
 
     init() {
         macs = UserDefaults.standard.data(forKey: Self.macsKey)
@@ -194,6 +203,7 @@ final class ClientModel {
     private func connected(_ link: Link, _ mac: SavedMac) {
         self.link = link
         if let space { send(space) }
+        send(.textSize(textSize))
         state = .connected
         failures = 0
         code = nil

@@ -174,6 +174,8 @@ final class ScreenStream {
         fit(space ?? (mode.pixelWidth, mode.pixelHeight), viewerDrawsCursor: viewerDrawsCursor)
         state = .streaming(width: configuration.width, height: configuration.height)
         reportStats(of: output)
+        // The display may have changed while the capture was starting.
+        displayMayHaveChanged()
     }
 
     private func close() async {

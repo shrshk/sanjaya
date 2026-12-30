@@ -29,6 +29,8 @@ public enum Message: Equatable, Sendable {
     case apps([OpenApp])
     case appIcon(app: Int32, png: Data)
     case bringForward(app: Int32)
+    /// How large the host's display shows everything during the session.
+    case textSize(TextSize)
 }
 
 public enum Role: UInt8, Sendable { case host, client }
@@ -36,6 +38,7 @@ public enum ByeReason: UInt8, Sendable { case ended, version, hostSleeping, repl
 public enum KeyframeReason: UInt8, Sendable { case start, decodeError, reconnect, foreground }
 public enum KeyState: UInt8, Sendable { case up, down, repeated }
 public enum MouseButton: UInt8, Sendable { case left, right, middle }
+public enum TextSize: UInt8, Sendable, CaseIterable { case normal, large, larger }
 public enum ScrollPhase: UInt8, Sendable { case began, changed, ended, cancelled }
 
 public struct VideoConfig: Equatable, Sendable {
@@ -145,7 +148,7 @@ public struct Header: Equatable, Sendable {
 private enum Kind: UInt8 {
     case hello = 0x01, bye, ping, pong
     case videoConfig = 0x10, videoFrame, keyframeRequest, pictureSpace, frameArrived
-    case key = 0x20, pointerMove, button, scroll, text, pointerTo, bringForward
+    case key = 0x20, pointerMove, button, scroll, text, pointerTo, bringForward, textSize
     case cursorShape = 0x30, cursorPlace, textFocused, apps, appIcon
     case pair = 0x40, paired
 }
@@ -263,6 +266,9 @@ extension Message {
         case .bringForward(let app):
             kind = .bringForward
             w.integer(app)
+        case .textSize(let size):
+            kind = .textSize
+            w.integer(size.rawValue)
         }
         var whole = Writer()
         whole.integer(UInt32(w.data.count))
@@ -326,6 +332,7 @@ extension Message {
             self = .apps(apps)
         case .appIcon: self = .appIcon(app: try r.integer(), png: r.rest())
         case .bringForward: self = .bringForward(app: try r.integer())
+        case .textSize: self = .textSize(try r.value())
         }
     }
 }
