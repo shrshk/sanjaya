@@ -17,12 +17,15 @@ Sanjaya gives a phone full control of a Mac. This page says what protects that, 
 - **Input from the network is checked** before it is used: lengths, enum values and numbers that are not finite.
 - **Nothing private is logged**: no keys, no text, no pictures.
 - **When a session ends for any reason**, the Mac releases every key and button the phone held.
+- **The phone asks for Face ID or its passcode** when Sanjaya opens, and again after a minute in the background. This is on
+  unless the user turns it off. The Mac's screen is covered in the app switcher.
+- **With nothing paired, the Mac does not listen.** The port opens only for paired devices or while the pairing window is open.
 - **It is visible.** The menu bar icon changes while a phone is connected, and the menu can disconnect or remove it.
 
 ## What does not
 
-- **An unlocked phone that is paired can control the Mac.** The phone's own lock is what protects this. Remove a lost phone
-  in the Mac's menu under Paired Devices.
+- **Whoever can pass the phone's Face ID or passcode can control the Mac.** The check is made by the app on the phone; the
+  Mac cannot verify it. Remove a lost phone in the Mac's menu under Paired Devices.
 - **Whoever photographs the QR code first can pair with it.** Close the window if someone else can see the screen.
 - **The Mac's name is announced on the local network** through Bonjour, like file sharing does. The port is open on every
   network the Mac is on, and only the key check protects it.

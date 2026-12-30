@@ -2,6 +2,14 @@
 
 Newest first within a phase. The plan is `PLAN.md`; this file wins where they differ.
 
+## Setup and privacy, 2026-12-30
+
+- **One setup window on the Mac**, with both permissions, pairing and opening at login. It comes up until all of it is done.
+- **Face ID is on from the start.** A paired phone is a key to the Mac, so the safe choice is the default. Coming back within a
+  minute does not ask again.
+- **The Mac listens only when there is someone to let in.**
+- **No ready-made Mac app yet.** One that opens without a warning needs notarization, which needs a paid Apple account.
+
 ## Larger text, 2026-12-30
 
 - **The Mac's display switches to one of its own smaller sizes** while the phone is connected. Everything gets larger at once,

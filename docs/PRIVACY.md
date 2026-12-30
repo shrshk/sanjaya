@@ -1,0 +1,33 @@
+# Privacy
+
+Sanjaya has no accounts, no servers, no analytics, no ads and no crash reporting. Its makers receive nothing.
+
+## What goes where
+
+| What | Goes to | Kept |
+|---|---|---|
+| The Mac's screen | Your paired phone or iPad, encrypted, while you are connected | Never |
+| Your typing, taps and pointer moves | Your Mac, encrypted | Never |
+| Text you paste with the paste button | Your Mac, encrypted. The clipboard is read only when you tap that button | Never |
+| Names and icons of the Mac's open apps | Your paired device, for the bar along the fold | Until the session ends |
+| The camera's picture | Nowhere. It is only used to find the pairing code | Never |
+| Face ID | Nowhere. iOS only says whether it was you | Never |
+
+The Mac asks other apps where their windows are and whether a text field has the focus. It never reads titles or text.
+
+## What is stored
+
+- **On each device:** its own key, in the keychain, never synced.
+- **On the Mac:** the names and public keys of the devices you paired.
+- **On the phone:** your Macs' names, public keys and network addresses, and your settings.
+- **In the Mac's own log:** when a session starts and ends, the picture's size, speed and errors. No keys, text or pictures.
+
+Removing a device or a Mac in the app removes its entry. Deleting the app removes its settings, but keys can stay in the
+keychain.
+
+## What others on your network can see
+
+- **While something is paired or pairing,** the Mac announces its name on the local network, like file sharing does.
+- **During a session,** that two devices talk to each other, and how much. Not what they say.
+
+[Security](SECURITY.md) says what protects a session and what does not.

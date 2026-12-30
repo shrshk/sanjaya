@@ -1,8 +1,10 @@
+import AVFoundation
 import SwiftUI
 import VisionKit
 
 struct MacList: View {
     let model: ClientModel
+    @Bindable var lock: AppLock
     @State private var isScanning = false
 
     var body: some View {
@@ -17,17 +19,14 @@ struct MacList: View {
             }
             .overlay {
                 if model.macs.isEmpty {
-                    ContentUnavailableView {
-                        Label("No Macs yet", systemImage: "desktopcomputer")
-                    } description: {
-                        Text("On your Mac, open Sanjaya Host in the menu bar and choose Pair a Phone. Then scan the code it shows.")
-                    } actions: {
-                        Button("Scan the Code") { isScanning = true }.buttonStyle(.borderedProminent)
-                    }
+                    FirstSteps { isScanning = true }
                 }
             }
             .navigationTitle("Sanjaya")
             .toolbar {
+                Menu("Settings", systemImage: "ellipsis") {
+                    Toggle("Ask for Face ID", systemImage: "faceid", isOn: $lock.isOn)
+                }
                 if !model.macs.isEmpty { Button("Add a Mac", systemImage: "qrcode.viewfinder") { isScanning = true } }
             }
         }
@@ -35,15 +34,55 @@ struct MacList: View {
     }
 }
 
+private struct FirstSteps: View {
+    let scan: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 22) {
+            Text("Your Mac, in your hands").font(.title.bold())
+            step(1, "Get Sanjaya Host on your Mac", "It is at github.com/shrshk/sanjaya.")
+            step(2, "Open it and follow its setup", "At the end it shows a code.")
+            step(3, "Scan the code", "Do this on the same Wi-Fi as the Mac.")
+            Button(action: scan) { Text("Scan the Code").frame(maxWidth: .infinity) }
+                .buttonStyle(.borderedProminent).controlSize(.large)
+            Label("No account and no server. Your Mac's screen comes straight here, encrypted.", systemImage: "lock.fill")
+                .font(.footnote).foregroundStyle(.secondary)
+        }
+        .padding(28)
+        .frame(maxWidth: 480)
+    }
+
+    private func step(_ number: Int, _ title: String, _ detail: LocalizedStringKey) -> some View {
+        HStack(alignment: .top, spacing: 14) {
+            Image(systemName: "\(number).circle.fill").font(.title2).foregroundStyle(.indigo)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.headline)
+                Text(detail).foregroundStyle(.secondary)
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
 private struct ScanView: View {
     let model: ClientModel
     @State private var isWrong = false
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.openURL) private var openURL
 
     var body: some View {
         NavigationStack {
             Group {
-                if DataScannerViewController.isSupported {
+                if [.denied, .restricted].contains(AVCaptureDevice.authorizationStatus(for: .video)) {
+                    ContentUnavailableView {
+                        Label("The camera is off for Sanjaya", systemImage: "camera")
+                    } description: {
+                        Text("Sanjaya only uses it to scan the code on your Mac.")
+                    } actions: {
+                        Button("Open Settings") { if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) } }
+                            .buttonStyle(.borderedProminent)
+                    }
+                } else if DataScannerViewController.isSupported {
                     CodeScanner { text in
                         isWrong = !model.pair(text)
                         if !isWrong { dismiss() }

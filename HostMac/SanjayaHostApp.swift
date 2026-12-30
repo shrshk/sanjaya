@@ -37,7 +37,7 @@ final class HostDelegate: NSObject, NSApplicationDelegate {
         #if DEBUG
         if CommandLine.arguments.contains("--print-pairing") { PairingCheck.run(host.session) }
         #endif
-        if !ScreenPermission.isOn || !InputInjector.isAllowed { host.showPermission() }
+        if !ScreenPermission.isOn || !InputInjector.isAllowed || host.session.devices.isEmpty { host.showSetup() }
     }
 }
 
@@ -46,7 +46,7 @@ final class HostDelegate: NSObject, NSApplicationDelegate {
 final class HostApp {
     let stream: ScreenStream
     let session: HostSession
-    private var permissionWindow: NSWindow?
+    private var setupWindow: NSWindow?
     private var pairingWindow: NSWindow?
     #if DEBUG
     private(set) var loopback: LoopbackWindow?
@@ -57,9 +57,9 @@ final class HostApp {
         session = HostSession(stream: stream)
     }
 
-    func showPermission() {
-        permissionWindow?.close()
-        permissionWindow = show(PermissionView(), title: "Sanjaya Host")
+    func showSetup() {
+        setupWindow?.close()
+        setupWindow = show(SetupView(session: session) { [weak self] in self?.showPairing() }, title: "Sanjaya Host")
     }
 
     func showPairing() {
@@ -96,7 +96,9 @@ struct HostMenu: View {
         Divider()
         if host.session.current != nil { Button("Disconnect") { host.session.disconnect() } }
         if host.stream.state == .needsPermission || !ScreenPermission.isOn || !InputInjector.isAllowed {
-            Button("Finish Setting Up…") { host.showPermission() }
+            Button("Finish Setting Up…") { host.showSetup() }
+        } else {
+            Button("Setup…") { host.showSetup() }
         }
         Button("Pair a Phone…") { host.showPairing() }
         if !host.session.devices.isEmpty {

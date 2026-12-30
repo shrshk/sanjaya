@@ -22,6 +22,7 @@ final class HostSession {
     @ObservationIgnored private let injector = InputInjector()
     @ObservationIgnored private var identity: DeviceIdentity?
     @ObservationIgnored private var server: HostServer?
+    @ObservationIgnored private var isPairing = false
     @ObservationIgnored private var awake: NSObjectProtocol?
     @ObservationIgnored private var link: Link?
     @ObservationIgnored private var cursor: CursorWatcher?
@@ -39,7 +40,9 @@ final class HostSession {
             .flatMap { try? JSONDecoder().decode([PairedDevice].self, from: $0) } ?? []
     }
 
+    /// With nobody to let in, the Mac neither listens nor announces itself.
     func start() {
+        guard server == nil, isPairing || !devices.isEmpty else { return }
         do {
             let identity = try DeviceIdentity.stored(in: KeychainItem(service: "com.shrshk.sanjaya.host", account: "identity"))
             self.identity = identity
@@ -53,11 +56,15 @@ final class HostSession {
         }
     }
 
-    private func failed(_ message: String) {
-        problem = message
+    private func stopListening() {
         port = nil
         server?.stop()
         server = nil
+    }
+
+    private func failed(_ message: String) {
+        problem = message
+        stopListening()
         Task {
             try? await Task.sleep(for: .seconds(5))
             if server == nil { start() }
@@ -165,14 +172,17 @@ final class HostSession {
         devices.removeAll { $0.key == device.key }
         save()
         server?.revoke(device.key)
+        if devices.isEmpty, !isPairing { stopListening() }
     }
 
     private func save() { UserDefaults.standard.set(try? JSONEncoder().encode(devices), forKey: Self.devicesKey) }
 
     // MARK: Pairing
 
-    /// The text for a new QR code. An older code stops working.
+    /// The text for a new QR code. An older code stops working. Nil until `port` is known, when it is worth another try.
     func openPairing() -> String? {
+        isPairing = true
+        start()
         guard let server, let identity, let port else { return nil }
         let offer = server.openPairing()
         self.offer = offer
@@ -183,6 +193,8 @@ final class HostSession {
     func closePairing() {
         server?.closePairing()
         offer = nil
+        isPairing = false
+        if devices.isEmpty { stopListening() }
     }
 }
 

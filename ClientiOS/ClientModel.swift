@@ -32,6 +32,8 @@ final class ClientModel {
             send(.textSize(textSize))
         }
     }
+    /// Finding the Mac takes so long that something is probably off.
+    private(set) var isStuck = false
     var problem: String?
 
     @ObservationIgnored let video = VideoSink()
@@ -45,7 +47,8 @@ final class ClientModel {
     @ObservationIgnored private var retry: Task<Void, Never>?
     @ObservationIgnored private var code: Data?
     @ObservationIgnored private var failures = 0
-    @ObservationIgnored private var isPaused = false
+    /// Until the app is in front and unlocked.
+    @ObservationIgnored private var isPaused = true
     /// Events of an earlier try are ignored.
     @ObservationIgnored private var tries = 0
     private static let macsKey = "macs"
@@ -73,6 +76,7 @@ final class ClientModel {
     func open(_ mac: SavedMac) {
         current = mac
         failures = 0
+        isStuck = false
         connect()
     }
 
@@ -206,6 +210,7 @@ final class ClientModel {
         send(.textSize(textSize))
         state = .connected
         failures = 0
+        isStuck = false
         code = nil
         macs = macs.filter { $0.key != mac.key } + [mac]
         save()
@@ -233,6 +238,7 @@ final class ClientModel {
             // On the first try iOS may still be asking about the local network, so going on matters while pairing too.
             state = .waiting
             failures += 1
+            isStuck = failures >= 4
             let delay = min(0.5 * pow(2, Double(failures - 1)), 5)
             retry = Task {
                 try? await Task.sleep(for: .seconds(delay))

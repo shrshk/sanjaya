@@ -58,6 +58,7 @@ targets:
         CADisableMinimumFrameDurationOnPhone: true
         NSLocalNetworkUsageDescription: Sanjaya finds your Mac on your network and shows its screen here.
         NSBonjourServices: [_sanjaya._tcp]
+        NSFaceIDUsageDescription: Sanjaya makes sure it is you before it shows your Mac.
         NSCameraUsageDescription: Sanjaya scans the pairing code on your Mac's screen.
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait

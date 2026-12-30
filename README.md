@@ -17,8 +17,11 @@ He is also the king's charioteer, so the eye in the logo has a wheel in it. The 
 
 ## Use
 
-1. Start Sanjaya Host on the Mac and allow the two permissions it asks for: Screen Recording and Accessibility.
-2. In its menu, choose **Pair a Phone**. In Sanjaya on the phone, scan the code.
+1. On the Mac, with Xcode and XcodeGen installed, run `make setup`. There is no ready-made download yet.
+2. Sanjaya Host opens a setup window. It walks through the two permissions, Screen Recording and Accessibility, and pairing.
+3. In Sanjaya on the phone, scan the code.
+
+The phone asks for Face ID when you open Sanjaya. You can turn that off in the ⋯ menu.
 
 | On the lower half | Does |
 |---|---|
@@ -57,6 +60,7 @@ The Mac app needs macOS 26, the phone app iOS 26. The fold layout needs iOS 27.1
 
 - [Plan](docs/PLAN.md): the phases and when each is done
 - [Decisions](docs/DECISIONS.md): what was measured and chosen
+- [Privacy](docs/PRIVACY.md): what goes where, and what is stored
 - [Security](docs/SECURITY.md): what protects the Mac, and what does not
 - [Protocol](docs/PROTOCOL.md): the wire format
 

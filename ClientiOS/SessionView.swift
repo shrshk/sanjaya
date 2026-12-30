@@ -5,6 +5,7 @@ import SwiftUI
 /// The Mac's screen above, its keyboard and trackpad below.
 struct SessionView: View {
     let model: ClientModel
+    let lock: AppLock
     let mac: SavedMac
     @AppStorage("showsNumbers") private var showsNumbers = true
 
@@ -36,6 +37,7 @@ struct SessionView: View {
                     VStack(spacing: 12) {
                         ProgressView()
                         Text(model.state == .connecting ? "Connecting to \(mac.name)…" : "Looking for \(mac.name)…")
+                        if model.isStuck { StuckHelp { model.close() } }
                     }
                     .padding(24).background(.regularMaterial, in: .rect(cornerRadius: 16))
                 }
@@ -48,16 +50,36 @@ struct SessionView: View {
 
     private var controls: some View {
         VStack(spacing: 0) {
-            SessionBar(model: model, showsNumbers: $showsNumbers)
+            SessionBar(model: model, lock: lock, showsNumbers: $showsNumbers)
             ControlSurface(model: model, isOn: model.state == .connected, showsKeys: model.showsKeys)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 
+private struct StuckHelp: View {
+    let close: () -> Void
+    @Environment(\.openURL) private var openURL
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Label("The Mac is awake and Sanjaya Host is in its menu bar", systemImage: "desktopcomputer")
+            Label("Both are on the same Wi-Fi, or both on Tailscale", systemImage: "wifi")
+            Label("Local Network is on for Sanjaya in Settings", systemImage: "network")
+        }
+        .font(.footnote).foregroundStyle(.secondary)
+        HStack {
+            Button("Settings") { if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) } }
+            Button("Stop", role: .cancel, action: close)
+        }
+        .buttonStyle(.bordered)
+    }
+}
+
 /// Along the fold: the Mac's open apps, and what is not on a Mac keyboard.
 private struct SessionBar: View {
     @Bindable var model: ClientModel
+    @Bindable var lock: AppLock
     @Binding var showsNumbers: Bool
 
     var body: some View {
@@ -69,6 +91,7 @@ private struct SessionBar: View {
                     Text("Larger").tag(TextSize.larger)
                 }
                 .pickerStyle(.menu)
+                Toggle("Ask for Face ID", systemImage: "faceid", isOn: $lock.isOn)
                 Toggle("Show delay", systemImage: "speedometer", isOn: $showsNumbers)
                 Button("Disconnect", systemImage: "xmark") { model.close() }
             } label: {
