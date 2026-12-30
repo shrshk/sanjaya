@@ -23,6 +23,10 @@ final class HostSession {
     @ObservationIgnored private var identity: DeviceIdentity?
     @ObservationIgnored private var server: HostServer?
     @ObservationIgnored private var awake: NSObjectProtocol?
+    @ObservationIgnored private var link: Link?
+    @ObservationIgnored private var cursor: CursorWatcher?
+    private let gate = OSAllocatedUnfairLock<FrameGate?>(initialState: nil)
+    private let more = OSAllocatedUnfairLock<(@Sendable () -> Void)?>(initialState: nil)
     @ObservationIgnored private let log = Logger(subsystem: "com.shrshk.sanjaya", category: "session")
     private static let devicesKey = "pairedDevices"
 
@@ -60,6 +64,8 @@ final class HostSession {
     private func events() -> HostServer.Events {
         var events = HostServer.Events()
         let injector = injector
+        let gate = gate
+        let more = more
         events.listening = { port in Task { @MainActor in self.port = port } }
         events.failed = { reason in
             Task { @MainActor in
@@ -78,13 +84,18 @@ final class HostSession {
             // A new session can take over from an old one that still held a key.
             injector.releaseAll()
             let video = SessionVideo(link)
-            Task { @MainActor in self.began(device, video) }
+            gate.withLock { $0 = video.gate }
+            Task { @MainActor in self.began(device, video, link) }
         }
         events.message = { message in
-            if case .keyframeRequest = message {
-                Task { @MainActor in self.stream.requestKeyframe() }
-            } else {
-                injector.take(message)
+            switch message {
+            case .keyframeRequest: Task { @MainActor in self.stream.requestKeyframe() }
+            case .frameArrived(let number):
+                gate.withLock { $0 }?.arrived(number, now: DispatchTime.now().uptimeNanoseconds)
+                more.withLock { $0 }?()
+            case .pictureSpace(let width, let height):
+                Task { @MainActor in self.fit(width: Int(width), height: Int(height)) }
+            default: injector.take(message)
             }
         }
         events.ended = { reason in
@@ -94,9 +105,12 @@ final class HostSession {
         return events
     }
 
-    private func began(_ device: PairedDevice, _ video: SessionVideo) {
+    private func began(_ device: PairedDevice, _ video: SessionVideo, _ link: Link) {
         log.info("session started")
         current = device
+        self.link = link
+        cursor?.stop()
+        cursor = nil
         if awake == nil {
             // Keeps the display on, because this Mac may lock as soon as it goes dark.
             awake = ProcessInfo.processInfo.beginActivity(
@@ -104,15 +118,27 @@ final class HostSession {
         }
         var assertion: IOPMAssertionID = 0
         IOPMAssertionDeclareUserActivity("A phone connected" as CFString, kIOPMUserActiveLocal, &assertion)
-        stream.start { [weak stream] frame in
-            if video.send(frame) { Task { @MainActor in stream?.requestKeyframe() } }
-        }
+        // Straight from the connection to the capture queue, because every hop is delay.
+        let stream = stream
+        let more = more
+        stream.onOutput = { ready in more.withLock { $0 = ready } }
+        stream.start(gate: video.gate) { video.send($0) }
+    }
+
+    private func fit(width: Int, height: Int) {
+        guard let link else { return }
+        // Without a system cursor to copy, it stays in the picture.
+        if cursor == nil { cursor = CursorWatcher(link, injector) }
+        stream.fit((width, height), viewerDrawsCursor: cursor != nil)
     }
 
     private func finished(_ reason: LinkEnd) {
         log.info("session ended: \(String(describing: reason), privacy: .public)")
         current = nil
         stream.stop()
+        link = nil
+        cursor?.stop()
+        cursor = nil
         if let awake { ProcessInfo.processInfo.endActivity(awake) }
         awake = nil
     }
@@ -146,19 +172,21 @@ final class HostSession {
 
 /// One session's frames, on their way out. Called on the encoder's thread.
 private final class SessionVideo: @unchecked Sendable {
+    let gate = FrameGate()
     private let link: Link
     private let lock = NSLock()
     private var sender = VideoSender()
-    private var pacer = VideoPacer()
 
     init(_ link: Link) { self.link = link }
 
-    /// True when a keyframe is needed to go on.
-    func send(_ frame: EncodedFrame) -> Bool {
+    func send(_ frame: EncodedFrame) {
         lock.withLock {
-            let choice = pacer.choose(isKeyframe: frame.isKeyframe, backlog: link.backlog)
-            if choice == .send { sender.messages(for: frame, framesPerSecond: 60).forEach(link.send) }
-            return choice == .skipAndAskForKeyframe
+            for message in sender.messages(for: frame, framesPerSecond: 60) {
+                if case .videoFrame(let frame) = message {
+                    gate.sent(frame.number, captured: frame.captured, now: DispatchTime.now().uptimeNanoseconds)
+                }
+                link.send(message)
+            }
         }
     }
 }

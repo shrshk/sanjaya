@@ -9,6 +9,9 @@ public enum Message: Equatable, Sendable {
     case videoConfig(VideoConfig)
     case videoFrame(VideoFrame)
     case keyframeRequest(KeyframeReason)
+    /// The space the client has for the picture, in pixels. From then on the client draws the pointer itself.
+    case pictureSpace(width: UInt16, height: UInt16)
+    case frameArrived(number: UInt32)
     case key(usage: UInt16, state: KeyState)
     case pointerMove(dx: Float, dy: Float)
     /// A place on the picture: 0, 0 is the top left and 1, 1 the bottom right.
@@ -18,6 +21,8 @@ public enum Message: Equatable, Sendable {
     case text(String)
     case pair(code: Data)
     case paired
+    case cursorShape(CursorShape)
+    case cursorPlace(CursorPlace)
 }
 
 public enum Role: UInt8, Sendable { case host, client }
@@ -61,6 +66,42 @@ public struct VideoFrame: Equatable, Sendable {
     }
 }
 
+/// What the pointer looks like. Sizes are in points of the Mac's display.
+public struct CursorShape: Equatable, Sendable {
+    public static let largestImage = 60_000
+    public var hotX: Float
+    public var hotY: Float
+    public var width: Float
+    public var height: Float
+    public var png: Data
+
+    public init(hotX: Float, hotY: Float, width: Float, height: Float, png: Data) {
+        self.hotX = hotX
+        self.hotY = hotY
+        self.width = width
+        self.height = height
+        self.png = png
+    }
+}
+
+/// Where the pointer is, in points from the display's top left, and how large the display is.
+public struct CursorPlace: Equatable, Sendable {
+    public var x: Float
+    public var y: Float
+    public var displayWidth: Float
+    public var displayHeight: Float
+    /// How many `pointerMove` and `pointerTo` of this session are already in it.
+    public var moves: UInt32
+
+    public init(x: Float, y: Float, displayWidth: Float, displayHeight: Float, moves: UInt32) {
+        self.x = x
+        self.y = y
+        self.displayWidth = displayWidth
+        self.displayHeight = displayHeight
+        self.moves = moves
+    }
+}
+
 public enum WireError: Error, Equatable {
     case tooLong
     case malformed
@@ -84,8 +125,9 @@ public struct Header: Equatable, Sendable {
 
 private enum Kind: UInt8 {
     case hello = 0x01, bye, ping, pong
-    case videoConfig = 0x10, videoFrame, keyframeRequest
+    case videoConfig = 0x10, videoFrame, keyframeRequest, pictureSpace, frameArrived
     case key = 0x20, pointerMove, button, scroll, text, pointerTo
+    case cursorShape = 0x30, cursorPlace
     case pair = 0x40, paired
 }
 
@@ -167,6 +209,21 @@ extension Message {
             w.data.append(code.prefix(64))
         case .paired:
             kind = .paired
+        case .pictureSpace(let width, let height):
+            kind = .pictureSpace
+            w.integer(width)
+            w.integer(height)
+        case .frameArrived(let number):
+            kind = .frameArrived
+            w.integer(number)
+        case .cursorShape(let shape):
+            kind = .cursorShape
+            for value in [shape.hotX, shape.hotY, shape.width, shape.height] { w.float(value) }
+            w.data.append(shape.png)
+        case .cursorPlace(let place):
+            kind = .cursorPlace
+            for value in [place.x, place.y, place.displayWidth, place.displayHeight] { w.float(value) }
+            w.integer(place.moves)
         }
         var whole = Writer()
         whole.integer(UInt32(w.data.count))
@@ -211,6 +268,15 @@ extension Message {
             self = .text(try r.string(payload.count))
         case .pair: self = .pair(code: r.rest())
         case .paired: self = .paired
+        case .pictureSpace: self = .pictureSpace(width: try r.integer(), height: try r.integer())
+        case .frameArrived: self = .frameArrived(number: try r.integer())
+        case .cursorShape:
+            self = .cursorShape(CursorShape(
+                hotX: try r.float(), hotY: try r.float(), width: try r.float(), height: try r.float(), png: r.rest()))
+        case .cursorPlace:
+            self = .cursorPlace(CursorPlace(
+                x: try r.float(), y: try r.float(), displayWidth: try r.float(), displayHeight: try r.float(),
+                moves: try r.integer()))
         }
     }
 }

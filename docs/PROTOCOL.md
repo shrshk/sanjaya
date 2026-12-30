@@ -32,12 +32,16 @@ Every message is a 5-byte header and a payload.
 | `0x10` | `videoConfig` | host | stream `u32`, codec `u8` (1 H.264, 2 HEVC), width `u16`, height `u16`, fps `u8`, set count `u8`, then for each parameter set: length `u16`, bytes |
 | `0x11` | `videoFrame` | host | stream `u32`, frame `u32`, captured `u64`, flags `u8` (bit 0 keyframe), then the NAL units |
 | `0x12` | `keyframeRequest` | client | reason `u8` (0 start, 1 decode error, 2 reconnect, 3 foreground) |
+| `0x13` | `pictureSpace` | client | width `u16`, height `u16`: the pixels there are for the picture |
+| `0x14` | `frameArrived` | client | frame `u32` |
 | `0x20` | `key` | client | usage `u16`, state `u8` (0 up, 1 down, 2 repeated) |
 | `0x21` | `pointerMove` | client | dx `f32`, dy `f32` |
 | `0x22` | `button` | client | button `u8` (0 left, 1 right, 2 middle), state `u8` (0 up, 1 down), click count `u8` |
 | `0x23` | `scroll` | client | dx `f32`, dy `f32`, phase `u8` (0 began, 1 changed, 2 ended, 3 cancelled) |
 | `0x24` | `text` | client | UTF-8, 4096 bytes at most |
 | `0x25` | `pointerTo` | client | x `f32`, y `f32`, from 0, 0 at the picture's top left to 1, 1 at its bottom right |
+| `0x30` | `cursorShape` | host | hot spot x and y, width, height, all `f32` in points, then a PNG of 60,000 bytes at most |
+| `0x31` | `cursorPlace` | host | x `f32`, y `f32` in points from the display's top left, display width and height `f32`, moves `u32` |
 | `0x40` | `pair` | client | the code from the QR, 16 bytes |
 | `0x41` | `paired` | host | none |
 
@@ -59,6 +63,17 @@ sends `pair` right after `hello`. With the right code the host stores the client
 a new stream number. The next frame is then a keyframe. NAL units keep the encoder's own form: a 4-byte length, then the
 unit. There are no start codes. Frame numbers rise by one for each frame sent, and a frame the host dropped before
 encoding uses no number. The client drops frames whose stream number is not the current one.
+
+**Picture size.** The client sends `pictureSpace` once the session runs and whenever the space changes. The host then fits
+the picture into it, never larger than its display. From the first one on, the host leaves the pointer out of the picture
+and sends `cursorShape` and `cursorPlace` instead, unless macOS does not tell it the pointer's shape.
+
+**Frames on their way.** The client answers every `videoFrame` with `frameArrived`, even one it cannot show. That covers all
+frames before it too. The host limits how many frames are unanswered and encodes only its newest picture when there is
+room. Without any answers there is no limit.
+
+**Pointer place.** `moves` counts the `pointerMove` and `pointerTo` messages of this session that the place includes. The
+client moves its own pointer at once and takes the host's place only when `moves` equals the number it has sent.
 
 **Keys.** `usage` is a USB HID keyboard usage (page 0x07), so the message names a physical key and the Mac's own layout
 decides the character. Modifiers are keys like any other (0xE0 to 0xE7). `fn` has no HID usage on that page and is sent

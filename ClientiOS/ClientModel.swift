@@ -23,6 +23,8 @@ final class ClientModel {
     var problem: String?
 
     @ObservationIgnored let video = VideoSink()
+    @ObservationIgnored let pointer = Pointer()
+    @ObservationIgnored private var space: Message?
     @ObservationIgnored private var link: Link?
     @ObservationIgnored private var attempt: Attempt?
     @ObservationIgnored private var retry: Task<Void, Never>?
@@ -81,7 +83,19 @@ final class ClientModel {
         if current != nil { connect() }
     }
 
-    func send(_ message: Message) { link?.send(message) }
+    func send(_ message: Message) {
+        guard let link else { return }
+        link.send(message)
+        pointer.sending(message)
+    }
+
+    /// The pixels there are for the picture.
+    func setSpace(_ size: CGSize) {
+        let new = Message.pictureSpace(width: UInt16(clamping: Int(size.width)), height: UInt16(clamping: Int(size.height)))
+        guard new != space else { return }
+        space = new
+        send(new)
+    }
 
     /// Text of any length, in pieces that fit a message.
     func type(_ text: String) {
@@ -105,6 +119,7 @@ final class ClientModel {
     private func connect() {
         guard let mac = current, !isPaused else { return }
         stop()
+        pointer.reset()
         state = .connecting
         let number = tries
         var events = HostConnector.Events()
@@ -113,7 +128,13 @@ final class ClientModel {
             video.begin(link)
             Task { @MainActor in if self.tries == number { self.connected(link, mac) } }
         }
-        events.message = { video.take($0) }
+        events.message = { message in
+            switch message {
+            case .cursorShape(let shape): Task { @MainActor in if self.tries == number { self.pointer.take(shape) } }
+            case .cursorPlace(let place): Task { @MainActor in if self.tries == number { self.pointer.take(place) } }
+            default: video.take(message)
+            }
+        }
         events.ended = { reason in Task { @MainActor in if self.tries == number { self.ended(reason) } } }
         do {
             let identity = try DeviceIdentity.stored(in: KeychainItem(service: "com.shrshk.sanjaya", account: "identity"))
@@ -128,6 +149,7 @@ final class ClientModel {
 
     private func connected(_ link: Link, _ mac: SavedMac) {
         self.link = link
+        if let space { send(space) }
         state = .connected
         failures = 0
         code = nil

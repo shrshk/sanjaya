@@ -2,6 +2,34 @@
 
 Newest first within a phase. The plan is `PLAN.md`; this file wins where they differ.
 
+## Less delay, 2026-12-29
+
+After the first session on the real phone, which the owner found too slow. The log of that session showed encode p50 at
+about 16.5 ms, against 10 ms in the tests. Moonlight, Sunshine and RustDesk were read for ideas. Their code is GPL or
+AGPL and none of it is used here.
+
+- **The picture is only as large as the phone can show.** Before, the phone got all 2940x1912 pixels.
+- **The phone draws the pointer** and moves it with the finger. The Mac's place corrects it afterwards. This needs
+  `NSCursor.currentSystem`, which Apple says will return nothing in a later macOS. The pointer then goes back into the
+  picture.
+- **Three frames on their way at most**, more on a long trip. The Mac keeps its newest picture until there is room, before
+  encoding, so no encoded frame is ever left out. RustDesk also waits for its viewer.
+- **The keyboard is redrawn only when a key changes**, not at every touch.
+
+Drawn frames on the M2, HEVC at 20 Mbps, 60 frames a second for 2 seconds each:
+
+| Size | Setting | Encode p50 / p95 ms | Mbps |
+|---|---|---|---|
+| 2560x1664 | expected 60 fps | 6.8 / 7.2 | 18.7 |
+| 2560x1664 | expected and maximum 120 fps | 6.4 / 6.8 | 18.3 |
+| 2560x1664 | times halved, as Sunshine does | 6.5 / 7.1 | 21.5 |
+| 2560x1664 | low-latency mode | 12.5 / 12.9 | 2.8 |
+| 1280x832 | expected 60 fps | 2.6 / 2.9 | 8.6 |
+| 1280x832 | low-latency mode | 4.2 / 4.5 | 1.1 |
+
+Telling the encoder to expect more frames gains next to nothing, so it stays at 60. In the simulator the picture was
+1146x746 and encoding took 5 ms. Delay over Wi-Fi is still to be measured on the phone.
+
 ## Phases 2 to 4, 2026-12-29
 
 ### Built together, with encryption from the start
@@ -14,8 +42,7 @@ That build would have taken key presses from anyone on the network, so it was ne
 - **One listener, always on**, TCP port 47800. Unknown keys are refused in the handshake.
 - **The phone tries Bonjour and every address from the QR code at once** and greets only the first that answers. The
   addresses include the Mac's Tailscale one, so phase 5 may already work. That is not tested.
-- **A slow network drops frames, not time.** Over 800 kB waiting to be sent, frames are left out until the network has
-  caught up, then a keyframe starts the picture again.
+- **A slow network drops frames, not time.** See "Less delay" above for how.
 - **One session at a time, and the newest wins**, because it is usually the same phone on another network.
 - **The display stays on during a session.** The owner's Mac locks when its display sleeps.
 

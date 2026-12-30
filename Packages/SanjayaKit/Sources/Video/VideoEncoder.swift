@@ -32,12 +32,13 @@ public final class VideoEncoder: @unchecked Sendable {
     public struct Counts: Sendable {
         public var milliseconds: [Double] = []
         public var bytes = 0
-        /// Frames not encoded because earlier ones were still in the encoder, or that the encoder gave up on.
+        /// Frames the encoder gave up on.
         public var dropped = 0
+        public init() {}
     }
 
     /// More frames than this inside the encoder means it is falling behind.
-    private static let mostInFlight = 3
+    private static let mostInFlight = 2
 
     private let session: VTCompressionSession
     private let codec: VideoCodec
@@ -91,19 +92,18 @@ public final class VideoEncoder: @unchecked Sendable {
             "AverageBitRate")
     }
 
-    /// `time` is on the host clock and must rise from frame to frame. A frame the encoder has no room for is dropped here.
-    public func encode(_ buffer: CVPixelBuffer, at time: CMTime) throws {
+    /// `time` is on the host clock and must rise from frame to frame. False when the encoder is full: try again after the
+    /// next `onFrame`.
+    @discardableResult
+    public func encode(_ buffer: CVPixelBuffer, at time: CMTime) throws -> Bool {
         let start = DispatchTime.now().uptimeNanoseconds
         let asKeyframe: Bool? = lock.withLock {
-            guard inFlight < Self.mostInFlight else {
-                counts.dropped += 1
-                return nil
-            }
+            guard inFlight < Self.mostInFlight else { return nil }
             inFlight += 1
             defer { keyframeWanted = false }
             return keyframeWanted
         }
-        guard let asKeyframe else { return }
+        guard let asKeyframe else { return false }
         let options = asKeyframe ? [kVTEncodeFrameOptionKey_ForceKeyFrame: true] as CFDictionary : nil
         let status = VTCompressionSessionEncodeFrame(
             session, imageBuffer: buffer, presentationTimeStamp: time, duration: .invalid, frameProperties: options, infoFlagsOut: nil
@@ -117,6 +117,7 @@ public final class VideoEncoder: @unchecked Sendable {
             }
             throw VideoError(call: "VTCompressionSessionEncodeFrame", status: status)
         }
+        return true
     }
 
     /// Waits for the frames that are still inside.

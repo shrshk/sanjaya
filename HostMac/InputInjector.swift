@@ -3,6 +3,7 @@ import CoreGraphics
 import IOKit.hidsystem
 import SanjayaInput
 import SanjayaProtocol
+import os
 
 /// Turns messages from the phone into real key presses, pointer moves, clicks and scrolls. Nothing here may be logged.
 /// Only used on the connection's queue.
@@ -16,6 +17,11 @@ final class InputInjector: @unchecked Sendable {
     private var pointerMoved = 0.0
     private var clicks: Int64 = 1
     private var scrollRest = CGSize.zero
+
+    /// Where the pointer is and how many moves of this session that includes. From any thread.
+    struct Place { var point = CGPoint.zero, moves = UInt32(0), time = 0.0 }
+    private let shared = OSAllocatedUnfairLock(initialState: Place())
+    var place: Place { shared.withLock { $0 } }
 
     func take(_ message: Message) {
         switch message {
@@ -33,6 +39,7 @@ final class InputInjector: @unchecked Sendable {
 
     /// Called whenever a session ends, so nothing stays pressed on the Mac.
     func releaseAll() {
+        shared.withLock { $0 = Place() }
         for button in buttonsDown { press(button, false, 1) }
         // Plain keys first: letting go of command before the letter could type it.
         for usage in keysDown.sorted(by: { !isModifier($0) && isModifier($1) }) { key(usage, .up) }
@@ -130,6 +137,7 @@ final class InputInjector: @unchecked Sendable {
             buttonsDown.contains(.left) ? .leftMouseDragged
             : buttonsDown.contains(.right) ? .rightMouseDragged : buttonsDown.isEmpty ? .mouseMoved : .otherMouseDragged
         let button: CGMouseButton = buttonsDown.contains(.left) || buttonsDown.isEmpty ? .left : buttonsDown.contains(.right) ? .right : .center
+        shared.withLock { $0 = Place(point: next, moves: $0.moves &+ 1, time: CACurrentMediaTime()) }
         guard let event = CGEvent(mouseEventSource: source, mouseType: type, mouseCursorPosition: next, mouseButton: button) else { return }
         event.setDoubleValueField(.mouseEventDeltaX, value: point.x - pointer.x)
         event.setDoubleValueField(.mouseEventDeltaY, value: point.y - pointer.y)

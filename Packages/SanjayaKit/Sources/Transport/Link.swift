@@ -18,7 +18,6 @@ public final class Link: @unchecked Sendable {
     var onEnd: (@Sendable (LinkEnd) -> Void)?
 
     private let lock = NSLock()
-    private var unsent = 0
     private var ended = false
     private var heard = DispatchTime.now()
     private var watch: DispatchSourceTimer?
@@ -49,16 +48,9 @@ public final class Link: @unchecked Sendable {
         connection.start(queue: queue)
     }
 
-    /// Bytes handed over that the system has not taken yet. When it grows, the network is slower than the stream.
-    public var backlog: Int { lock.withLock { unsent } }
-
     public func send(_ message: Message) {
-        let bytes = message.encoded()
-        lock.withLock { unsent += bytes.count }
-        connection.send(content: bytes, completion: .contentProcessed { [weak self] error in
-            guard let self else { return }
-            lock.withLock { self.unsent -= bytes.count }
-            if let error { end(.lost(Self.describe(error))) }
+        connection.send(content: message.encoded(), completion: .contentProcessed { [weak self] error in
+            if let self, let error { end(.lost(Self.describe(error))) }
         })
     }
 

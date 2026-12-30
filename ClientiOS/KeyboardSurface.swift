@@ -31,6 +31,7 @@ final class KeyboardView: UIView {
     private var numbers: [ObjectIdentifier: Int] = [:]
     private var nextNumber = 0
     private var timer: CADisplayLink?
+    private var drawn: (Set<Key>, Set<UInt16>) = ([], [])
     private let tick = UIImpactFeedbackGenerator(style: .light)
     private let grab = UIImpactFeedbackGenerator(style: .heavy)
 
@@ -109,7 +110,12 @@ final class KeyboardView: UIView {
             timer?.invalidate()
             timer = nil
         }
-        setNeedsDisplay()
+        // Drawing every key takes time that the next touch would wait for.
+        let new = (reader.pressed, reader.heldModifiers)
+        if new != drawn {
+            drawn = new
+            setNeedsDisplay()
+        }
     }
 
     // Touch times and this one are both seconds since the device started.

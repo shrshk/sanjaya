@@ -22,18 +22,36 @@ final class ScreenStream {
     /// Windows left out of the picture, such as one that shows this same stream.
     @ObservationIgnored var hiddenWindows: Set<CGWindowID> = []
 
+    /// The space the viewer has, in pixels. Nil is the display's full size.
+    @ObservationIgnored private var space: (width: Int, height: Int)?
+    @ObservationIgnored private var viewerDrawsCursor = false
+    @ObservationIgnored private var gate: FrameGate?
+    @ObservationIgnored private var configuration = SCStreamConfiguration()
     @ObservationIgnored private var onFrame: (@Sendable (EncodedFrame) -> Void)?
     @ObservationIgnored private var stream: SCStream?
-    @ObservationIgnored private var output: CaptureOutput?
+    /// Gets what to call when the gate may have opened, each time that changes.
+    @ObservationIgnored var onOutput: (((@Sendable () -> Void)?) -> Void)?
+    @ObservationIgnored private var output: CaptureOutput? {
+        didSet {
+            guard let output else {
+                onOutput?(nil)
+                return
+            }
+            onOutput?({ output.encodeWaiting() })
+        }
+    }
     @ObservationIgnored private var work: Task<Void, Never>?
     @ObservationIgnored private var statsTimer: Task<Void, Never>?
     @ObservationIgnored private var observers: [NSObjectProtocol] = []
     @ObservationIgnored private var displaySize = CGSize.zero
     private let log = Logger(subsystem: "com.shrshk.sanjaya", category: "stream")
 
-    /// `onFrame` runs on an encoder thread.
-    func start(onFrame: @escaping @Sendable (EncodedFrame) -> Void) {
+    /// `onFrame` runs on an encoder thread. While `gate` is closed, only the newest picture is kept.
+    func start(gate: FrameGate? = nil, onFrame: @escaping @Sendable (EncodedFrame) -> Void) {
         self.onFrame = onFrame
+        self.gate = gate
+        space = nil
+        viewerDrawsCursor = false
         if observers.isEmpty { watchDisplay() }
         restart(because: "start")
     }
@@ -51,6 +69,29 @@ final class ScreenStream {
 
     /// Also works while nothing on the screen moves: the last picture is encoded again.
     func requestKeyframe() { output?.requestKeyframe() }
+
+    /// Changes the picture's size, and whether the pointer is in it, without starting over.
+    func fit(_ space: (width: Int, height: Int), viewerDrawsCursor: Bool) {
+        self.space = space
+        self.viewerDrawsCursor = viewerDrawsCursor
+        guard let stream, let mode = CGDisplayCopyDisplayMode(CGMainDisplayID()) else { return }
+        let before = (configuration.width, configuration.height, configuration.showsCursor)
+        shape(mode)
+        guard before != (configuration.width, configuration.height, configuration.showsCursor) else { return }
+        log.info("picture is now \(self.configuration.width)x\(self.configuration.height)")
+        if case .streaming = state { state = .streaming(width: configuration.width, height: configuration.height) }
+        stream.updateConfiguration(configuration) { [weak self] error in
+            guard let code = (error as NSError?)?.code else { return }
+            Task { @MainActor in self?.restart(because: "the new size was refused, \(code)") }
+        }
+    }
+
+    private func shape(_ mode: CGDisplayMode) {
+        let size = pictureSize(ofScreen: (mode.pixelWidth, mode.pixelHeight), in: space)
+        configuration.width = size.width
+        configuration.height = size.height
+        configuration.showsCursor = !viewerDrawsCursor
+    }
 
     // MARK: Starting over
 
@@ -108,21 +149,17 @@ final class ScreenStream {
             throw SCStreamError(.noDisplayList)
         }
         displaySize = CGSize(width: mode.pixelWidth, height: mode.pixelHeight)
-        settings.width = mode.pixelWidth
-        settings.height = mode.pixelHeight
 
         guard let onFrame else { return }
-        let output = CaptureOutput(encoder: try VideoEncoder(settings, onFrame: onFrame)) { [weak self] ended, error in
+        let output = CaptureOutput(settings, gate: gate, onFrame: onFrame) { [weak self] ended, error in
             Task { @MainActor in self?.captureEnded(ended, error) }
         }
-        let configuration = SCStreamConfiguration()
-        configuration.width = mode.pixelWidth
-        configuration.height = mode.pixelHeight
+        configuration = SCStreamConfiguration()
+        shape(mode)
         // Asking for 1/60 s loses frames on a 60 Hz display. Zero is every refresh. Only faster displays need the limit.
         configuration.minimumFrameInterval = mode.refreshRate > 61 ? CMTime(value: 1, timescale: 60) : .zero
         configuration.pixelFormat = kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange
-        configuration.showsCursor = true
-        // Three in the encoder, one kept for keyframes on request, and some for the system.
+        // Two in the encoder, one that waits, one kept for keyframes on request, and some for the system.
         configuration.queueDepth = 6
         let hidden = content.windows.filter { hiddenWindows.contains($0.windowID) }
         let stream = SCStream(
@@ -133,7 +170,9 @@ final class ScreenStream {
         self.stream = stream
         self.output = output
         try Task.checkCancellation()
-        state = .streaming(width: mode.pixelWidth, height: mode.pixelHeight)
+        // The viewer may have told its size while the capture was starting.
+        fit(space ?? (mode.pixelWidth, mode.pixelHeight), viewerDrawsCursor: viewerDrawsCursor)
+        state = .streaming(width: configuration.width, height: configuration.height)
         reportStats(of: output)
     }
 
@@ -202,7 +241,7 @@ final class ScreenStream {
                 try? await Task.sleep(for: .seconds(2))
                 guard let self, !Task.isCancelled else { return }
                 let now = clock.now
-                stats = StreamStats(output.takeCounts(), over: now - last)
+                stats = StreamStats(output.takeCounts(), delays: gate?.takeDelays() ?? [], over: now - last)
                 last = now
                 log.info("\(self.stats.line, privacy: .public)")
             }
@@ -215,10 +254,13 @@ struct StreamStats: Equatable {
     var megabitsPerSecond = 0.0
     var encode: LatencySummary?
     var dropped = 0
+    /// From capture until the viewer's answer was back.
+    var answer: LatencySummary?
 
     init() {}
 
-    init(_ counts: VideoEncoder.Counts, over time: Duration) {
+    init(_ counts: VideoEncoder.Counts, delays: [Double], over time: Duration) {
+        answer = LatencySummary(delays)
         let seconds = time / .seconds(1)
         framesPerSecond = Double(counts.milliseconds.count) / seconds
         megabitsPerSecond = Double(counts.bytes) * 8 / seconds / 1_000_000
@@ -229,31 +271,64 @@ struct StreamStats: Equatable {
     var line: String {
         let encode = encode.map { String(format: "encode p50 %.1f p95 %.1f ms", $0.p50, $0.p95) } ?? "nothing moved"
         return String(format: "%.0f fps, %.1f Mbps, ", framesPerSecond, megabitsPerSecond) + encode + ", dropped \(dropped)"
+            + (answer.map { String(format: ", capture to answer p50 %.0f p95 %.0f max %.0f ms", $0.p50, $0.p95, $0.max) } ?? "")
     }
 }
 
-/// Runs on its own queue: takes frames from ScreenCaptureKit and hands them straight to the encoder.
+/// Runs on its own queue: takes pictures from ScreenCaptureKit and hands them to the encoder as soon as there is room.
 private final class CaptureOutput: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked Sendable {
     let queue = DispatchQueue(label: "sanjaya.capture", qos: .userInteractive)
-    private let encoder: VideoEncoder
+    private let settings: VideoEncoderSettings
+    private let gate: FrameGate?
+    private let onFrame: @Sendable (EncodedFrame) -> Void
     private let onEnd: @Sendable (CaptureOutput, NSError) -> Void
     // Only touched on `queue`.
+    private var encoder: VideoEncoder?
+    private var size = (width: 0, height: 0)
+    private var counts = VideoEncoder.Counts()
+    private var waiting: (picture: CVPixelBuffer, time: CMTime)?
     private var lastPicture: CVPixelBuffer?
     private var lastTime = CMTime.invalid
     private var retired = false
 
-    init(encoder: VideoEncoder, onEnd: @escaping @Sendable (CaptureOutput, NSError) -> Void) {
-        self.encoder = encoder
+    init(
+        _ settings: VideoEncoderSettings, gate: FrameGate?, onFrame: @escaping @Sendable (EncodedFrame) -> Void,
+        onEnd: @escaping @Sendable (CaptureOutput, NSError) -> Void
+    ) {
+        self.settings = settings
+        self.gate = gate
+        self.onFrame = onFrame
         self.onEnd = onEnd
     }
 
-    func takeCounts() -> VideoEncoder.Counts { encoder.takeCounts() }
+    func takeCounts() -> VideoEncoder.Counts {
+        queue.sync {
+            defer { counts = VideoEncoder.Counts() }
+            collectCounts()
+            return counts
+        }
+    }
+
+    private func collectCounts() {
+        guard let new = encoder?.takeCounts() else { return }
+        counts.milliseconds += new.milliseconds
+        counts.bytes += new.bytes
+        counts.dropped += new.dropped
+    }
 
     func requestKeyframe() {
         queue.async { [self] in
-            encoder.requestKeyframe()
+            encoder?.requestKeyframe()
             // On a still screen no new picture would come to carry it.
-            if let lastPicture { encode(lastPicture, at: CMClockGetTime(CMClockGetHostTimeClock())) }
+            if waiting == nil, let lastPicture { encode(lastPicture, at: CMClockGetTime(CMClockGetHostTimeClock())) }
+        }
+    }
+
+    func encodeWaiting() {
+        queue.async { [self] in
+            guard let next = waiting else { return }
+            waiting = nil
+            encode(next.picture, at: next.time)
         }
     }
 
@@ -262,6 +337,7 @@ private final class CaptureOutput: NSObject, SCStreamOutput, SCStreamDelegate, @
         queue.sync {
             retired = true
             lastPicture = nil
+            waiting = nil
         }
     }
 
@@ -272,19 +348,44 @@ private final class CaptureOutput: NSObject, SCStreamOutput, SCStreamDelegate, @
               let status = attachments.first?[.status] as? Int, status == SCFrameStatus.complete.rawValue
         else { return }
         lastPicture = picture
-        encode(picture, at: sample.presentationTimeStamp)
+        // The sample's own time is when the Mac's display shows it, which can still be to come. Delays count from here.
+        encode(picture, at: CMClockGetTime(CMClockGetHostTimeClock()))
     }
 
     func stream(_ stream: SCStream, didStopWithError error: Error) { onEnd(self, error as NSError) }
 
+    /// Encodes `picture`, or keeps it in place of the one that waits.
     private func encode(_ picture: CVPixelBuffer, at time: CMTime) {
         guard !retired, !lastTime.isValid || time > lastTime else { return }
-        lastTime = time
+        waiting = nil
         do {
-            try encoder.encode(picture, at: time)
+            let encoder = try encoder(for: picture)
+            if gate?.isOpen ?? true, try encoder.encode(picture, at: time) {
+                lastTime = time
+            } else {
+                waiting = (picture, time)
+            }
         } catch {
             retired = true
             onEnd(self, NSError(domain: "VideoToolbox", code: Int((error as? VideoError)?.status ?? 0)))
         }
+    }
+
+    /// A new encoder whenever the picture's size changes. Its first frame is a keyframe.
+    private func encoder(for picture: CVPixelBuffer) throws -> VideoEncoder {
+        let new = (width: CVPixelBufferGetWidth(picture), height: CVPixelBufferGetHeight(picture))
+        if let encoder, new == size { return encoder }
+        // The old one's frames must all be out before the first of the new one.
+        encoder?.finish()
+        collectCounts()
+        var settings = settings
+        (settings.width, settings.height) = new
+        let made = try VideoEncoder(settings) { [weak self, onFrame] frame in
+            onFrame(frame)
+            self?.encodeWaiting()
+        }
+        encoder = made
+        size = new
+        return made
     }
 }

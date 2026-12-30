@@ -1,12 +1,14 @@
+<img src="docs/logo/sanjaya-mac.svg" width="128" alt="Sanjaya's logo: an eye with a chariot wheel for its iris, split by a fold">
+
 # Sanjaya
 
 Use a Mac from an iPhone or iPad. The top half shows the Mac's screen, the bottom half is a Mac keyboard that is also a
 trackpad. On a folding iPhone the two halves meet at the fold.
 
 Sanjaya, in the Mahabharata, is given the sight to describe a far-off battlefield to a king who stays in his palace.
+He is also the king's charioteer, so the eye in the logo has a wheel in it. The line across it is the fold.
 
-**Early work.** Pairing, live video, typing, pointer, clicks and scrolling are written. So far they have run in tests and in
-a simulator, not yet on a real phone.
+**Early work.** Pairing, live video, typing, pointer, clicks and scrolling work from an iPhone. The delay is being worked on.
 
 - **No accounts, servers or analytics.** The phone talks to the Mac directly, on the local network or over your own
   Tailscale network.

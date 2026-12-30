@@ -29,7 +29,7 @@ struct SessionView: View {
     }
 
     private var picture: some View {
-        ScreenPicture(video: model.video, send: model.send)
+        ScreenPicture(model: model)
             .overlay {
                 if model.state != .connected {
                     VStack(spacing: 12) {
@@ -90,23 +90,25 @@ private struct SessionBar: View {
 
 /// The picture. A tap on it clicks there.
 private struct ScreenPicture: UIViewRepresentable {
-    let video: VideoSink
-    let send: (Message) -> Void
+    let model: ClientModel
 
-    func makeUIView(context: Context) -> PictureView { PictureView(video, send) }
+    func makeUIView(context: Context) -> PictureView { PictureView(model) }
     func updateUIView(_ view: PictureView, context: Context) {}
 
     final class PictureView: UIView {
-        private let video: VideoSink
-        private let send: (Message) -> Void
+        private let model: ClientModel
+        private var video: VideoSink { model.video }
+        private var settled: Task<Void, Never>?
         private var lastTap = (time: 0.0, place: CGPoint.zero, count: UInt8(0))
 
-        init(_ video: VideoSink, _ send: @escaping (Message) -> Void) {
-            self.video = video
-            self.send = send
+        init(_ model: ClientModel) {
+            self.model = model
             super.init(frame: .zero)
             backgroundColor = .black
+            clipsToBounds = true
             layer.addSublayer(video.layer)
+            layer.addSublayer(model.pointer.layer)
+            video.onSize = { [weak self] in Task { @MainActor in self?.placePointer() } }
             addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(tapped)))
             isAccessibilityElement = true
             accessibilityLabel = "Mac screen"
@@ -120,6 +122,19 @@ private struct ScreenPicture: UIViewRepresentable {
             CATransaction.setDisableActions(true)
             video.layer.frame = bounds
             CATransaction.commit()
+            placePointer()
+            // Folding goes through many sizes. Only the last one is worth a new picture size.
+            settled?.cancel()
+            let pixels = CGSize(width: bounds.width * traitCollection.displayScale, height: bounds.height * traitCollection.displayScale)
+            guard pixels.width > 0, pixels.height > 0 else { return }
+            settled = Task { [model] in
+                try? await Task.sleep(for: .milliseconds(150))
+                if !Task.isCancelled { model.setSpace(pixels) }
+            }
+        }
+
+        private func placePointer() {
+            model.pointer.picture = video.size.map { AVMakeRect(aspectRatio: $0, insideRect: bounds) } ?? .zero
         }
 
         @objc private func tapped(_ tap: UITapGestureRecognizer) {
@@ -133,9 +148,9 @@ private struct ScreenPicture: UIViewRepresentable {
             // The second tap of a double click lands on the same spot as the first.
             let spot = isAgain ? lastTap.place : place
             lastTap = (now, spot, count)
-            send(.pointerTo(x: Float((spot.x - picture.minX) / picture.width), y: Float((spot.y - picture.minY) / picture.height)))
-            send(.button(.left, isDown: true, clicks: count))
-            send(.button(.left, isDown: false, clicks: count))
+            model.send(.pointerTo(x: Float((spot.x - picture.minX) / picture.width), y: Float((spot.y - picture.minY) / picture.height)))
+            model.send(.button(.left, isDown: true, clicks: count))
+            model.send(.button(.left, isDown: false, clicks: count))
         }
     }
 }

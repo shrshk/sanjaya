@@ -176,11 +176,45 @@ func recordFrames(codec: VideoCodec) throws {
     #expect(receiver.frame(new)?.units == h264[0].units)
 }
 
-@Test func aSlowNetworkSkipsFramesUntilAKeyframe() {
-    var pacer = VideoPacer()
-    let steps: [(isKeyframe: Bool, backlog: Int)] = [
-        (false, 0), (false, 900_000), (true, 500_000), (false, 50_000), (false, 0), (true, 0), (false, 200_000),
-    ]
-    let choices = steps.map { pacer.choose(isKeyframe: $0.isKeyframe, backlog: $0.backlog) }
-    #expect(choices == [.send, .skip, .skip, .skipAndAskForKeyframe, .skip, .send, .send])
+@Test func onlyAFewFramesAreOnTheirWayAtOnce() {
+    let gate = FrameGate()
+    let ms: UInt64 = 1_000_000
+    // Before the first answer there is no limit: this phone may never send one.
+    for number in 1...5 as ClosedRange<UInt32> { gate.sent(number, captured: 0, now: 10 * ms) }
+    #expect(gate.isOpen)
+    // 5 ms there and back: three at most.
+    gate.arrived(2, now: 15 * ms)
+    #expect(!gate.isOpen)
+    gate.arrived(3, now: 15 * ms)
+    #expect(gate.isOpen)
+    gate.sent(6, captured: 12 * ms, now: 20 * ms)
+    #expect(!gate.isOpen)
+    // One answer covers all the frames before it, and one that comes late changes nothing.
+    gate.arrived(6, now: 25 * ms)
+    gate.arrived(4, now: 90 * ms)
+    #expect(gate.isOpen)
+    #expect(gate.takeDelays() == [15, 15, 13])
+    #expect(gate.takeDelays().isEmpty)
+}
+
+@Test func aLongTripGetsMoreFrames() {
+    let gate = FrameGate()
+    let ms: UInt64 = 1_000_000
+    gate.sent(1, captured: 0, now: 0)
+    gate.arrived(1, now: 60 * ms)
+    // 60 ms is four frames, and two more.
+    for number in 2...6 as ClosedRange<UInt32> { gate.sent(number, captured: 0, now: 60 * ms) }
+    #expect(gate.isOpen)
+    gate.sent(7, captured: 0, now: 60 * ms)
+    #expect(!gate.isOpen)
+}
+
+@Test func thePictureFitsThePhone() {
+    let air = (width: 2940, height: 1912)
+    #expect(pictureSize(ofScreen: air, in: nil) == air)
+    #expect(pictureSize(ofScreen: air, in: (4000, 4000)) == air)
+    #expect(pictureSize(ofScreen: air, in: (1200, 1400)) == (1200, 780))
+    #expect(pictureSize(ofScreen: air, in: (2000, 600)) == (922, 600))
+    #expect(pictureSize(ofScreen: air, in: (0, 500)) == air)
+    #expect(pictureSize(ofScreen: air, in: (1, 1)) == (160, 160))
 }

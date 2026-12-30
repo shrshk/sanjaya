@@ -23,6 +23,12 @@ final class VideoSink: @unchecked Sendable {
     private var delays: [Double] = []
     private var bytes = 0
     private var frames = 0
+    /// Called on the connection's queue when the picture's size may have changed.
+    @MainActor var onSize: (@Sendable () -> Void)? {
+        get { lock.withLock { sizeChanged } }
+        set { lock.withLock { sizeChanged = newValue } }
+    }
+    private var sizeChanged: (@Sendable () -> Void)?
 
     @MainActor init() {
         layer = AVSampleBufferDisplayLayer()
@@ -45,8 +51,10 @@ final class VideoSink: @unchecked Sendable {
             switch message {
             case .videoConfig(let config): _ = receiver.take(config)
             case .videoFrame(let frame):
+                link?.send(.frameArrived(number: frame.number))
                 guard let picture = receiver.frame(frame) else { return }
                 if display.show(picture) {
+                    if frame.isKeyframe { sizeChanged?() }
                     frames += 1
                     bytes += frame.units.count
                     if let age = clock.age(of: frame.captured, now: now) { delays.append(age) }

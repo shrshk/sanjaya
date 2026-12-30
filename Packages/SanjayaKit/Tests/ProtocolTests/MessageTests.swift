@@ -19,6 +19,10 @@ private let everyMessage: [Message] = [
     .text("naïve 你好 👩‍💻"),
     .pair(code: Data([9, 8, 7])),
     .paired,
+    .pictureSpace(width: 1206, height: 1100),
+    .frameArrived(number: 77),
+    .cursorShape(CursorShape(hotX: 4, hotY: 4.5, width: 17, height: 23, png: Data([0x89, 0x50]))),
+    .cursorPlace(CursorPlace(x: 10.5, y: 20, displayWidth: 1470, displayHeight: 956, moves: 3)),
 ]
 
 private func decode(_ bytes: Data) throws -> Message? {
