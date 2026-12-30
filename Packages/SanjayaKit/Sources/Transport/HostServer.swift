@@ -40,9 +40,12 @@ public final class HostServer: @unchecked Sendable {
         self.events = events
     }
 
+    /// Only on IPv4. A listener for both kinds of address never answers on Tailscale's, and macOS refuses a second one on the
+    /// same port. Home networks and Tailscale both give every device an IPv4 address.
     public func start(port: UInt16 = HostServer.port, advertise: Bool = true) throws {
         let parameters = try tlsParameters(identity, queue: queue) { [weak self] key in self?.mayConnect(key) ?? false }
         parameters.allowLocalEndpointReuse = true
+        (parameters.defaultProtocolStack.internetProtocol as? NWProtocolIP.Options)?.version = .v4
         let listener = try NWListener(using: parameters, on: NWEndpoint.Port(rawValue: port) ?? .any)
         if advertise { listener.service = NWListener.Service(name: name, type: Self.service) }
         listener.newConnectionHandler = { [weak self] in self?.arrived($0) }

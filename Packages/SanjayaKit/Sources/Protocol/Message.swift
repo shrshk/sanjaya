@@ -33,6 +33,8 @@ public enum Message: Equatable, Sendable {
     case textSize(TextSize)
     /// Opens the Mac's own view of every app, with its search.
     case showAllApps
+    /// Where the host can be reached the next time.
+    case addresses([String])
 }
 
 public enum Role: UInt8, Sendable { case host, client }
@@ -151,7 +153,7 @@ private enum Kind: UInt8 {
     case hello = 0x01, bye, ping, pong
     case videoConfig = 0x10, videoFrame, keyframeRequest, pictureSpace, frameArrived
     case key = 0x20, pointerMove, button, scroll, text, pointerTo, bringForward, textSize, showAllApps
-    case cursorShape = 0x30, cursorPlace, textFocused, apps, appIcon
+    case cursorShape = 0x30, cursorPlace, textFocused, apps, appIcon, addresses
     case pair = 0x40, paired
 }
 
@@ -272,6 +274,15 @@ extension Message {
             kind = .textSize
             w.integer(size.rawValue)
         case .showAllApps: kind = .showAllApps
+        case .addresses(let addresses):
+            kind = .addresses
+            let addresses = addresses.prefix(8)
+            w.integer(UInt8(addresses.count))
+            for address in addresses {
+                let bytes = Data(address.shortened(toBytes: 255).utf8)
+                w.integer(UInt8(bytes.count))
+                w.data.append(bytes)
+            }
         }
         var whole = Writer()
         whole.integer(UInt32(w.data.count))
@@ -337,6 +348,10 @@ extension Message {
         case .bringForward: self = .bringForward(app: try r.integer())
         case .textSize: self = .textSize(try r.value())
         case .showAllApps: self = .showAllApps
+        case .addresses:
+            var addresses: [String] = []
+            for _ in 0..<(try r.integer(UInt8.self)) { addresses.append(try r.string(Int(r.integer(UInt8.self)))) }
+            self = .addresses(addresses)
         }
     }
 }

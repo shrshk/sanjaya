@@ -41,8 +41,8 @@ private struct FirstSteps: View {
         VStack(alignment: .leading, spacing: 22) {
             Text("Your Mac, in your hands").font(.title.bold())
             step(1, "Get Sanjaya Host on your Mac", "It is at github.com/shrshk/sanjaya.")
-            step(2, "Open it and follow its setup", "At the end it shows a code.")
-            step(3, "Scan the code", "Do this on the same Wi-Fi as the Mac.")
+            step(2, "Open it and follow its setup", "It asks where you will use it: at home, or anywhere with Tailscale.")
+            step(3, "Scan the code", "With this button or the Camera app, on the same Wi-Fi as the Mac.")
             Button(action: scan) { Text("Scan the Code").frame(maxWidth: .infinity) }
                 .buttonStyle(.borderedProminent).controlSize(.large)
             Label("No account and no server. Your Mac's screen comes straight here, encrypted.", systemImage: "lock.fill")

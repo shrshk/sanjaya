@@ -55,6 +55,10 @@ targets:
         CFBundleShortVersionString: "0.0.1"
         CFBundleVersion: "1"
         UILaunchScreen: {}
+        # The pairing code is a link, so the Camera app can open it.
+        CFBundleURLTypes:
+          - CFBundleURLName: com.shrshk.sanjaya.pair
+            CFBundleURLSchemes: [sanjaya]
         CADisableMinimumFrameDurationOnPhone: true
         NSLocalNetworkUsageDescription: Sanjaya finds your Mac on your network and shows its screen here.
         NSBonjourServices: [_sanjaya._tcp]

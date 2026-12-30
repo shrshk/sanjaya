@@ -4,6 +4,13 @@ import SwiftUI
 
 struct PairingView: View {
     let session: HostSession
+
+    var body: some View { PairingCode(session: session).padding(28).frame(width: 440, height: 520) }
+}
+
+/// The code to scan. Pairing is open for as long as this is on the screen.
+struct PairingCode: View {
+    let session: HostSession
     @State private var text: String?
     @State private var devicesBefore = 0
     @State private var isExpired = false
@@ -14,8 +21,9 @@ struct PairingView: View {
                 Image(systemName: "checkmark.circle.fill").font(.system(size: 64)).foregroundStyle(.green)
                 Text("\(session.devices.last?.name ?? "Your phone") is paired").font(.title2.bold())
                 Text("It can connect on its own from now on. To remove it, use the Sanjaya menu.").foregroundStyle(.secondary)
-            } else if let text, let code = Self.code(text), !isExpired {
-                Text("Scan this with Sanjaya on your phone").font(.title2.bold())
+            } else if let text, let code = QRCode.image(text), !isExpired {
+                Text("Scan this with your iPhone").font(.title2.bold())
+                Text("Use the Camera app, or the scan button in Sanjaya.").foregroundStyle(.secondary)
                 Image(nsImage: code).interpolation(.none).resizable().frame(width: 300, height: 300)
                     .padding(12).background(.white, in: .rect(cornerRadius: 12))
                     .accessibilityLabel("Pairing code")
@@ -29,9 +37,6 @@ struct PairingView: View {
             }
         }
         .multilineTextAlignment(.center)
-        .padding(28)
-        .frame(width: 420)
-        .frame(minHeight: 460)
         .onAppear(perform: open)
         .onChange(of: session.port) { if text == nil, session.port != nil { open() } }
         .onDisappear { session.closePairing() }
@@ -48,7 +53,10 @@ struct PairingView: View {
         isExpired = false
     }
 
-    private static func code(_ text: String) -> NSImage? {
+}
+
+enum QRCode {
+    static func image(_ text: String) -> NSImage? {
         let filter = CIFilter.qrCodeGenerator()
         filter.message = Data(text.utf8)
         filter.correctionLevel = "M"

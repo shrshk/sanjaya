@@ -130,6 +130,8 @@ final class HostSession {
         apps?.stop()
         apps = AppWatcher(link)
         focus.start(link)
+        // They may have changed since the phone was paired, for example because Tailscale is new here.
+        link.send(.addresses(Reach.addresses))
         if awake == nil {
             // Keeps the display on, because this Mac may lock as soon as it goes dark.
             awake = ProcessInfo.processInfo.beginActivity(
@@ -188,7 +190,7 @@ final class HostSession {
         let offer = server.openPairing()
         self.offer = offer
         return PairingPayload(
-            host: identity.fingerprint, code: offer.code, name: name, port: port, addresses: LocalAddresses.all()).text
+            host: identity.fingerprint, code: offer.code, name: name, port: port, addresses: Reach.addresses).text
     }
 
     func closePairing() {
@@ -217,25 +219,5 @@ private final class SessionVideo: @unchecked Sendable {
                 link.send(message)
             }
         }
-    }
-}
-
-enum LocalAddresses {
-    /// This Mac's own IPv4 addresses, Tailscale's included, for when Bonjour does not work.
-    static func all() -> [String] {
-        var first: UnsafeMutablePointer<ifaddrs>?
-        guard getifaddrs(&first) == 0 else { return [] }
-        defer { freeifaddrs(first) }
-        var found: [String] = []
-        for entry in sequence(first: first, next: { $0?.pointee.ifa_next }) {
-            guard let entry = entry?.pointee, let address = entry.ifa_addr, address.pointee.sa_family == UInt8(AF_INET),
-                  Int32(entry.ifa_flags) & (IFF_UP | IFF_LOOPBACK) == IFF_UP else { continue }
-            var text = [CChar](repeating: 0, count: Int(NI_MAXHOST))
-            guard getnameinfo(address, socklen_t(address.pointee.sa_len), &text, socklen_t(text.count), nil, 0, NI_NUMERICHOST) == 0
-            else { continue }
-            let name = String(decoding: text.prefix { $0 != 0 }.map(UInt8.init(bitPattern:)), as: UTF8.self)
-            if !name.hasPrefix("169.254."), !found.contains(name) { found.append(name) }
-        }
-        return Array(found.prefix(6))
     }
 }

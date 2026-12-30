@@ -18,8 +18,11 @@ He is also the king's charioteer, so the eye in the logo has a wheel in it. The 
 ## Use
 
 1. On the Mac, with Xcode and XcodeGen installed, run `make setup`. There is no ready-made download yet.
-2. Sanjaya Host opens a setup window. It walks through the two permissions, Screen Recording and Accessibility, and pairing.
-3. In Sanjaya on the phone, scan the code.
+2. Click **Set Up**. A wizard leads through the two permissions, Accessibility and Screen Recording, and asks where you will
+   use Sanjaya:
+   - **Home Wi-Fi only:** nothing else to install.
+   - **Anywhere, with Tailscale:** the wizard helps you get [Tailscale](https://tailscale.com) on both devices.
+3. Scan the code at the end with the iPhone's Camera app, or with Sanjaya.
 
 The phone asks for Face ID when you open Sanjaya. You can turn that off in the ⋯ menu.
 

@@ -12,6 +12,7 @@ Sanjaya gives a phone full control of a Mac. This page says what protects that, 
 - **Pairing needs the Mac's screen.** The QR code holds the Mac's key fingerprint and a random 16-byte code. The code works
   once, for five minutes, and stops after five wrong tries. The Mac listens to nothing else from a device before the code
   is right.
+- **A pairing link from outside the app needs a yes on the phone**, because any web page could open one.
 - **Unknown devices cost little.** They are refused during the TLS handshake while no pairing window is open, at most eight
   unproven connections are kept, and each has ten seconds.
 - **Input from the network is checked** before it is used: lengths, enum values and numbers that are not finite.
@@ -28,7 +29,8 @@ Sanjaya gives a phone full control of a Mac. This page says what protects that, 
   Mac cannot verify it. Remove a lost phone in the Mac's menu under Paired Devices.
 - **Whoever photographs the QR code first can pair with it.** Close the window if someone else can see the screen.
 - **The Mac's name is announced on the local network** through Bonjour, like file sharing does. The port is open on every
-  network the Mac is on, and only the key check protects it.
+  network the Mac is on, Tailscale included, and only the key check protects it. Choosing Home Wi-Fi only keeps the Tailscale
+  address from the phone. It does not close the port there.
 - **Traffic size and timing can be seen**, as with any encrypted stream.
 - **Software running as the same user on the Mac** can read what Sanjaya can. That is outside what it can defend against.
 - **No outside review** has been done.

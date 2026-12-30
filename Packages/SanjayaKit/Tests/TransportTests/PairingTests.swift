@@ -40,6 +40,11 @@ import Testing
     #expect([short, right] + wrong == Array(repeating: false, count: 6))
 }
 
+@Test func tailscaleAddressesAreRecognized() {
+    #expect(["100.64.0.1", "100.127.255.254"].allSatisfy(LocalAddresses.isTailscale))
+    #expect(!["100.63.0.1", "100.128.0.1", "192.0.2.1", "10.100.64.1", "fd7a::1", "100.64.0"].contains(where: LocalAddresses.isTailscale))
+}
+
 /// Everything below runs a real listener and real connections on this machine.
 private final class TestHost: Sendable {
     let identity: DeviceIdentity
@@ -71,14 +76,15 @@ private final class TestHost: Sendable {
 
     /// The open link when the host lets `client` in, else nil. Keep the attempt: it holds the connection.
     func connect(
-        _ client: DeviceIdentity, expecting: Fingerprint? = nil, code: Data? = nil, alsoTrying: [NWEndpoint] = []
+        _ client: DeviceIdentity, expecting: Fingerprint? = nil, code: Data? = nil, alsoTrying: [NWEndpoint] = [],
+        at address: String = "127.0.0.1"
     ) async throws -> (Link?, Attempt) {
         let (outcomes, outcome) = AsyncStream.makeStream(of: Link?.self)
         var events = HostConnector.Events()
         events.connected = { outcome.yield($0) }
         events.ended = { _ in outcome.yield(nil) }
         let attempt = try HostConnector.connect(
-            to: alsoTrying + [HostConnector.address("127.0.0.1", port: port)], host: expecting ?? identity.fingerprint, as: client, name: "Phone",
+            to: alsoTrying + [HostConnector.address(address, port: port)], host: expecting ?? identity.fingerprint, as: client, name: "Phone",
             code: code, events: events)
         return (await outcomes.first { _ in true } ?? nil, attempt)
     }
@@ -93,6 +99,15 @@ private final class TestHost: Sendable {
         #expect(await host.messages.first { _ in true } == .pointerMove(dx: 3, dy: 4))
         attempt.cancel()
         #expect(await host.ends.first { _ in true } == .bye(.ended))
+    }
+
+    /// With Tailscale on, its address is one of them. There a listener for both kinds of address never answers.
+    @Test(arguments: LocalAddresses.all() + ["127.0.0.1"])
+    func everyAddressLetsThePhoneIn(address: String) async throws {
+        let phone = try DeviceIdentity()
+        let host = try await TestHost(paired: [phone])
+        let answer = try await host.connect(phone, at: address)
+        #expect(answer.0 != nil, "\(LocalAddresses.isTailscale(address) ? "the Tailscale address" : "another address")")
     }
 
     @Test func anUnpairedDeviceIsRefused() async throws {

@@ -29,6 +29,7 @@ private let everyMessage: [Message] = [
     .bringForward(app: 501),
     .textSize(.larger),
     .showAllApps,
+    .addresses(["192.0.2.7", "100.64.0.1"]),
 ]
 
 private func decode(_ bytes: Data) throws -> Message? {

@@ -30,4 +30,10 @@ keychain.
 - **While something is paired or pairing,** the Mac announces its name on the local network, like file sharing does.
 - **During a session,** that two devices talk to each other, and how much. Not what they say.
 
+## Tailscale
+
+It is optional, and it is another company's service with its own account and privacy policy. Tailscale's servers help your
+devices find each other. Sanjaya's own encryption runs inside it, so Tailscale cannot see the screen or what you type. Sanjaya only
+looks at whether Tailscale is installed and connected on the Mac.
+
 [Security](SECURITY.md) says what protects a session and what does not.

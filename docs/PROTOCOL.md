@@ -48,6 +48,7 @@ Every message is a 5-byte header and a payload.
 | `0x32` | `textFocused` | host | none |
 | `0x33` | `apps` | host | count `u8`, 200 at most, then for each: app `i32`, flags `u8` (bit 0: in front), name length `u8`, name UTF-8 |
 | `0x34` | `appIcon` | host | app `i32`, then a PNG of 60,000 bytes at most |
+| `0x35` | `addresses` | host | count `u8`, 8 at most, then for each: length `u8`, UTF-8 |
 | `0x40` | `pair` | client | the code from the QR, 16 bytes |
 | `0x41` | `paired` | host | none |
 
@@ -83,6 +84,8 @@ room. Without any answers there is no limit.
 
 **Pointer place.** `moves` counts the `pointerMove` and `pointerTo` messages of this session that the place includes. The
 client moves its own pointer at once and takes the host's place only when `moves` equals the number it has sent.
+
+**Addresses.** The host sends `addresses` when a session starts. The client keeps them in place of those from the QR code.
 
 **Text focus.** The host sends `textFocused` when a text element gets the focus during the session, and after every left
 click that leaves one focused. It says nothing about which element it is or what is in it.

@@ -65,7 +65,7 @@ private struct StuckHelp: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             Label("The Mac is awake and Sanjaya Host is in its menu bar", systemImage: "desktopcomputer")
-            Label("Both are on the same Wi-Fi, or both on Tailscale", systemImage: "wifi")
+            Label("Both are on the same Wi-Fi. Away from home, Tailscale is on for both", systemImage: "wifi")
             Label("Local Network is on for Sanjaya in Settings", systemImage: "network")
         }
         .font(.footnote).foregroundStyle(.secondary)

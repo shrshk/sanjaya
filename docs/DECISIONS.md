@@ -4,7 +4,14 @@ Newest first within a phase. The plan is `PLAN.md`; this file wins where they di
 
 ## Setup and privacy, 2026-12-30
 
-- **One setup window on the Mac**, with both permissions, pairing and opening at login. It comes up until all of it is done.
+- **A wizard on the Mac, one thing at a time.** One click starts both of macOS's permission questions, and each step goes on by
+  itself once macOS confirms it. Apple does not let an app turn those permissions on.
+- **The user chooses between home Wi-Fi and Tailscale.** Home is preselected because it needs nothing
+  else, unless Tailscale is already connected.
+- **The Mac listens on IPv4 only.** With Network.framework's listener for both kinds of address, nothing connected to the
+  Mac's Tailscale address, also with no TLS and no other options, while ordinary sockets worked. A second listener for IPv6
+  on the same port is refused with "address in use".
+- **The QR code is a link**, so the iPhone's Camera app can open it.
 - **Face ID is on from the start.** A paired phone is a key to the Mac, so the safe choice is the default. Coming back within a
   minute does not ask again.
 - **The Mac listens only when there is someone to let in.**

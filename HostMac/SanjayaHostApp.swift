@@ -30,6 +30,7 @@ final class HostDelegate: NSObject, NSApplicationDelegate {
             LoopbackCheck.run(host)
             return
         }
+        if CommandLine.arguments.contains("--setup-pictures") { return SetupPictures.run(host.session) }
         if CommandLine.arguments.contains("--text-size-check") { return TextSizeCheck.run() }
         if CommandLine.arguments.contains("--input-check") { return InputCheck.run() }
         #endif
@@ -59,7 +60,7 @@ final class HostApp {
 
     func showSetup() {
         setupWindow?.close()
-        setupWindow = show(SetupView(session: session) { [weak self] in self?.showPairing() }, title: "Sanjaya Host")
+        setupWindow = show(SetupWizard(session: session, step: SetupWizard.firstStep(session)), title: "Set Up Sanjaya")
     }
 
     func showPairing() {

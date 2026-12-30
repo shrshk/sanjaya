@@ -34,6 +34,8 @@ final class ClientModel {
     }
     /// Finding the Mac takes so long that something is probably off.
     private(set) var isStuck = false
+    /// A pairing code that came from outside the app, waiting for a yes.
+    var offered: PairingPayload?
     var problem: String?
 
     @ObservationIgnored let video = VideoSink()
@@ -65,6 +67,12 @@ final class ClientModel {
         #endif
         // With one Mac there is nothing to choose.
         if macs.count == 1 { open(macs[0]) }
+    }
+
+    /// From the Camera app. Any app or web page can open such a link, so the user has to say yes.
+    func offer(_ url: URL) {
+        offered = PairingPayload(url.absoluteString)
+        if offered == nil { problem = "That is not a Sanjaya code. Make a new one on the Mac and scan it." }
     }
 
     /// False when `text` is not a pairing code.
@@ -137,12 +145,21 @@ final class ClientModel {
         case .cursorShape(let shape): pointer.take(shape)
         case .cursorPlace(let place): pointer.take(place)
         case .textFocused: textFocused()
+        case .addresses(let new): keep(new)
         case .apps(let new):
             apps = new
             icons = icons.filter { icon in new.contains { $0.id == icon.key } }
         case .appIcon(let app, let png): icons[app] = UIImage(data: png)
         default: break
         }
+    }
+
+    private func keep(_ addresses: [String]) {
+        guard let mac = current, !addresses.isEmpty, addresses != mac.addresses else { return }
+        let new = SavedMac(key: mac.key, name: mac.name, port: mac.port, addresses: addresses)
+        current = new
+        macs = macs.map { $0.key == new.key ? new : $0 }
+        save()
     }
 
     /// The pixels there are for the picture.
@@ -189,7 +206,7 @@ final class ClientModel {
         }
         events.message = { message in
             switch message {
-            case .cursorShape, .cursorPlace, .textFocused, .apps, .appIcon:
+            case .cursorShape, .cursorPlace, .textFocused, .apps, .appIcon, .addresses:
                 Task { @MainActor in if self.tries == number { self.take(message) } }
             default: video.take(message)
             }

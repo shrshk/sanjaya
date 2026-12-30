@@ -1,3 +1,4 @@
+import SanjayaCrypto
 import SwiftUI
 
 @main
@@ -10,6 +11,19 @@ struct SanjayaApp: App {
         WindowGroup {
             Group {
                 if let mac = model.current { SessionView(model: model, lock: lock, mac: mac) } else { MacList(model: model, lock: lock) }
+            }
+            .onOpenURL { model.offer($0) }
+            .background {
+                // Apart from the other alert, because one view shows only one.
+                Color.clear.alert(
+                    "Pair with \(model.offered?.name ?? "this Mac")?", isPresented: Binding { model.offered != nil } set: { if !$0 { model.offered = nil } },
+                    presenting: model.offered
+                ) { offer in
+                    Button("Pair") { _ = model.pair(offer.text) }
+                    Button("Cancel", role: .cancel) {}
+                } message: { _ in
+                    Text("Only go on if you just scanned this code on your own Mac.")
+                }
             }
             .overlay { if phase != .active || lock.isLocked { LockCover(lock: lock) { model.resume() } } }
             .alert("Sanjaya", isPresented: Binding { model.problem != nil } set: { if !$0 { model.problem = nil } }) {
