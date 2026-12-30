@@ -98,7 +98,7 @@ private struct AppRow: View {
                 HStack(spacing: 4) {
                     ForEach(model.apps) { app in
                         Button { model.send(.bringForward(app: app.id)) } label: { icon(app) }
-                            .buttonStyle(.plain)
+                            .buttonStyle(Springy())
                             .accessibilityLabel(app.name)
                             .accessibilityAddTraits(app.isFront ? .isSelected : [])
                     }
@@ -124,9 +124,19 @@ private struct AppRow: View {
             .frame(width: 30, height: 30)
             .opacity(app.isFront ? 1 : 0.65)
             Capsule().fill(app.isFront ? AnyShapeStyle(.indigo) : AnyShapeStyle(.clear)).frame(width: 14, height: 3)
+                .animation(.snappy(duration: 0.2), value: app.isFront)
         }
         .frame(width: 38, height: 40)
         .contentShape(.rect)
+    }
+}
+
+/// Gives under the finger at once and springs back.
+private struct Springy: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.82 : 1)
+            .animation(configuration.isPressed ? nil : .spring(duration: 0.3, bounce: 0.5), value: configuration.isPressed)
     }
 }
 

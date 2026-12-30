@@ -48,6 +48,8 @@ public struct TouchReader {
         var moved: Double
         var part = Part.undecided
         var nextRepeat = 0.0
+        /// How fast it scrolls, in points a second, evened out a little.
+        var speed = CGVector.zero
     }
 
     private var touches: [Int: Touch] = [:]
@@ -57,6 +59,11 @@ public struct TouchReader {
     private var modifiersUsed = false
     private var lastClick = -10.0
     private var clicks: UInt8 = 0
+    /// The Mac may still be coasting from the last scroll.
+    private var mayCoast = false
+    /// Slower than this when the fingers lift means they had stopped.
+    static let coastSpeed: CGFloat = 120
+    private static let scrollGain: CGFloat = 1.6
 
     public init() {}
 
@@ -68,6 +75,9 @@ public struct TouchReader {
 
     public mutating func began(_ id: Int, at point: CGPoint, on key: Key?, time: Double) -> [Output] {
         var touch = Touch(key: key, start: point, began: time, last: point, moved: time)
+        // Putting a finger down stops a page that still moves, like on a real trackpad.
+        let stop: [Output] = mayCoast ? [.send(.scroll(dx: 0, dy: 0, phase: .cancelled))] : []
+        mayCoast = false
         var output: [Output] = []
         if let key, key.isModifier, let usage = key.usage {
             let wasLatched = latched.remove(usage) != nil
@@ -86,7 +96,7 @@ public struct TouchReader {
             output = [.send(.scroll(dx: 0, dy: 0, phase: .began))]
         }
         touches[id] = touch
-        return output
+        return stop + output
     }
 
     public mutating func moved(_ id: Int, to point: CGPoint, time: Double) -> [Output] {
@@ -119,8 +129,11 @@ public struct TouchReader {
             touch.last = point
         case .scrolling:
             // Both fingers report, so each counts for half.
-            output = [.send(.scroll(
-                dx: Float(point.x - touch.last.x) / 2 * 1.6, dy: Float(point.y - touch.last.y) / 2 * 1.6, phase: .changed))]
+            let distance = CGVector(dx: (point.x - touch.last.x) * Self.scrollGain, dy: (point.y - touch.last.y) * Self.scrollGain)
+            output = [.send(.scroll(dx: Float(distance.dx / 2), dy: Float(distance.dy / 2), phase: .changed))]
+            let seconds = max(time - touch.moved, 0.004)
+            touch.speed.dx += (distance.dx / seconds - touch.speed.dx) * 0.4
+            touch.speed.dy += (distance.dy / seconds - touch.speed.dy) * 0.4
             touch.last = point
         default: break
         }
@@ -157,7 +170,12 @@ public struct TouchReader {
             touches[id] = nil
             // The finger left behind only scrolls with its partner.
             for other in touches.keys where touches[other]?.part == .scrolling { touches[other] = nil }
-            return [.send(.scroll(dx: 0, dy: 0, phase: .ended))]
+            // A finger that rests before it lifts does not throw the page.
+            guard time - touch.moved < 0.05, hypot(touch.speed.dx, touch.speed.dy) > Self.coastSpeed else {
+                return [.send(.scroll(dx: 0, dy: 0, phase: .ended))]
+            }
+            mayCoast = true
+            return [.send(.scroll(dx: Float(touch.speed.dx), dy: Float(touch.speed.dy), phase: .ended))]
         case .dragging:
             touches[id] = nil
             return [.send(.button(.left, isDown: false, clicks: 1))]

@@ -290,6 +290,8 @@ private final class CaptureOutput: NSObject, SCStreamOutput, SCStreamDelegate, @
     private var lastPicture: CVPixelBuffer?
     private var lastTime = CMTime.invalid
     private var retired = false
+    /// How often the picture that stands still has been encoded again.
+    private var repeats = 0
 
     init(
         _ settings: VideoEncoderSettings, gate: FrameGate?, onFrame: @escaping @Sendable (EncodedFrame) -> Void,
@@ -348,6 +350,7 @@ private final class CaptureOutput: NSObject, SCStreamOutput, SCStreamDelegate, @
               let status = attachments.first?[.status] as? Int, status == SCFrameStatus.complete.rawValue
         else { return }
         lastPicture = picture
+        repeats = 0
         // The sample's own time is when the Mac's display shows it, which can still be to come. Delays count from here.
         encode(picture, at: CMClockGetTime(CMClockGetHostTimeClock()))
     }
@@ -360,14 +363,29 @@ private final class CaptureOutput: NSObject, SCStreamOutput, SCStreamDelegate, @
         waiting = nil
         do {
             let encoder = try encoder(for: picture)
+            if let gate { try encoder.setBitrate(gate.bitsPerSecond) }
             if gate?.isOpen ?? true, try encoder.encode(picture, at: time) {
                 lastTime = time
+                sharpenLater()
             } else {
                 waiting = (picture, time)
             }
         } catch {
             retired = true
             onEnd(self, NSError(domain: "VideoToolbox", code: Int((error as? VideoError)?.status ?? 0)))
+        }
+    }
+
+    /// Frames are kept small so they arrive soon, which leaves a sudden change a little soft. macOS sends nothing more once
+    /// the screen stands still, so the same picture goes out again until there is nothing left to improve.
+    private func sharpenLater() {
+        let time = lastTime
+        guard repeats < 12 else { return }
+        queue.asyncAfter(deadline: .now() + (repeats == 0 ? 0.05 : 0.03)) { [weak self] in
+            guard let self, time == lastTime, waiting == nil, let lastPicture else { return }
+            guard gate?.isIdle ?? true else { return sharpenLater() }
+            repeats += 1
+            encode(lastPicture, at: CMClockGetTime(CMClockGetHostTimeClock()))
         }
     }
 

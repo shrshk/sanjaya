@@ -6,7 +6,7 @@ public struct VideoEncoderSettings: Equatable, Sendable {
     public var width: Int
     public var height: Int
     public var codec = VideoCodec.hevc
-    public var bitsPerSecond = 20_000_000
+    public var bitsPerSecond = 12_000_000
     public var framesPerSecond = 60
     /// VideoToolbox's low-latency mode. Slower on an M2 but sharper, see docs/DECISIONS.md.
     public var lowLatencyMode = false
@@ -47,6 +47,9 @@ public final class VideoEncoder: @unchecked Sendable {
     private var inFlight = 0
     private var keyframeWanted = true
     private var counts = Counts()
+    private var ticks: CMTimeValue = 0
+    private let framesPerSecond: Int
+    private var bitsPerSecond: Int
 
     /// `onFrame` runs on a VideoToolbox thread, in frame order.
     public init(_ settings: VideoEncoderSettings, onFrame: @escaping @Sendable (EncodedFrame) -> Void) throws {
@@ -62,6 +65,8 @@ public final class VideoEncoder: @unchecked Sendable {
         guard let created else { throw VideoError(call: "VTCompressionSessionCreate", status: kVTAllocationFailedErr) }
         session = created
         codec = settings.codec
+        framesPerSecond = settings.framesPerSecond
+        bitsPerSecond = settings.bitsPerSecond
         self.onFrame = onFrame
 
         var properties: [(CFString, Any)] = [
@@ -86,7 +91,10 @@ public final class VideoEncoder: @unchecked Sendable {
     /// The next frame will be a keyframe.
     public func requestKeyframe() { lock.withLock { keyframeWanted = true } }
 
+    /// Not from several threads at once.
     public func setBitrate(_ bitsPerSecond: Int) throws {
+        guard bitsPerSecond != self.bitsPerSecond else { return }
+        self.bitsPerSecond = bitsPerSecond
         try VideoError.check(
             VTSessionSetProperty(session, key: kVTCompressionPropertyKey_AverageBitRate, value: bitsPerSecond as CFNumber),
             "AverageBitRate")
@@ -97,18 +105,23 @@ public final class VideoEncoder: @unchecked Sendable {
     @discardableResult
     public func encode(_ buffer: CVPixelBuffer, at time: CMTime) throws -> Bool {
         let start = DispatchTime.now().uptimeNanoseconds
-        let asKeyframe: Bool? = lock.withLock {
+        let next: (asKeyframe: Bool, tick: CMTimeValue)? = lock.withLock {
             guard inFlight < Self.mostInFlight else { return nil }
             inFlight += 1
+            ticks += 1
             defer { keyframeWanted = false }
-            return keyframeWanted
+            return (keyframeWanted, ticks)
         }
-        guard let asKeyframe else { return false }
+        guard let (asKeyframe, tick) = next else { return false }
+        // The encoder shares out its bits by these times. With the real ones, fewer frames on a slow network would each
+        // get larger and make it slower still.
+        let steady = CMTime(value: tick, timescale: CMTimeScale(framesPerSecond))
+        let captured = UInt64(max(CMTimeConvertScale(time, timescale: 1_000_000_000, method: .default).value, 0))
         let options = asKeyframe ? [kVTEncodeFrameOptionKey_ForceKeyFrame: true] as CFDictionary : nil
         let status = VTCompressionSessionEncodeFrame(
-            session, imageBuffer: buffer, presentationTimeStamp: time, duration: .invalid, frameProperties: options, infoFlagsOut: nil
+            session, imageBuffer: buffer, presentationTimeStamp: steady, duration: .invalid, frameProperties: options, infoFlagsOut: nil
         ) { [weak self] status, _, sample in
-            self?.finished(sample, status: status, start: start, wasKeyframe: asKeyframe)
+            self?.finished(sample, status: status, captured: captured, start: start, wasKeyframe: asKeyframe)
         }
         if status != noErr {
             lock.withLock {
@@ -131,9 +144,9 @@ public final class VideoEncoder: @unchecked Sendable {
         }
     }
 
-    private func finished(_ sample: CMSampleBuffer?, status: OSStatus, start: UInt64, wasKeyframe: Bool) {
+    private func finished(_ sample: CMSampleBuffer?, status: OSStatus, captured: UInt64, start: UInt64, wasKeyframe: Bool) {
         let milliseconds = Double(DispatchTime.now().uptimeNanoseconds - start) / 1_000_000
-        let frame = status == noErr ? sample.flatMap { EncodedFrame($0, codec: codec) } : nil
+        let frame = status == noErr ? sample.flatMap { EncodedFrame($0, codec: codec, captured: captured) } : nil
         lock.withLock {
             inFlight -= 1
             if let frame {
@@ -150,7 +163,7 @@ public final class VideoEncoder: @unchecked Sendable {
 
 extension EncodedFrame {
     /// Nil when VideoToolbox's sample has no picture data or an unexpected length size.
-    init?(_ sample: CMSampleBuffer, codec: VideoCodec) {
+    init?(_ sample: CMSampleBuffer, codec: VideoCodec, captured: UInt64) {
         guard let description = sample.formatDescription, let block = sample.dataBuffer,
               let units = try? block.dataBytes(), !units.isEmpty else { return nil }
         let read = codec == .h264
@@ -167,9 +180,8 @@ extension EncodedFrame {
         }
         let attachments = CMSampleBufferGetSampleAttachmentsArray(sample, createIfNecessary: false) as? [[CFString: Any]]
         let depends = attachments?.first?[kCMSampleAttachmentKey_NotSync] as? Bool ?? false
-        let time = CMTimeConvertScale(sample.presentationTimeStamp, timescale: 1_000_000_000, method: .default)
         self.init(
             format: VideoFormat(codec: codec, parameterSets: sets), isKeyframe: !depends,
-            captured: UInt64(max(time.value, 0)), units: units)
+            captured: captured, units: units)
     }
 }

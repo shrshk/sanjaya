@@ -21,16 +21,15 @@ final class ControlView: TouchSurface {
     var showsKeys = false {
         didSet {
             guard showsKeys != oldValue else { return }
-            glow.opacity = showsKeys ? 0 : 1
-            UIView.animate(withDuration: showsKeys ? 0.18 : 0.25, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction]) {
-                self.keys.alpha = self.showsKeys ? 1 : 0
-            }
+            glow.fade("opacity", from: showsKeys ? 1 : 0, to: showsKeys ? 0 : 1, seconds: 0.2)
+            // They go from under the finger that points, and come from the space bar.
+            let origin = showsKeys ? CGPoint(x: keys.bounds.midX, y: keys.bounds.maxY) : pad.convert(lastPlace, to: keys.layer)
+            keys.setShown(showsKeys, from: origin)
         }
     }
 
     private let model: ClientModel
-    private let keys = KeysView(onlyHeld: false)
-    private let heldKeys = KeysView(onlyHeld: true)
+    private let keys = KeysView()
     private let pad = CAGradientLayer()
     private let glow = CALayer()
     private var lights: [ObjectIdentifier: CALayer] = [:]
@@ -49,9 +48,7 @@ final class ControlView: TouchSurface {
         pad.masksToBounds = true
         layer.addSublayer(pad)
         pad.addSublayer(glow)
-        keys.alpha = 0
         addSubview(keys)
-        addSubview(heldKeys)
     }
 
     required init?(coder: NSCoder) { nil }
@@ -62,11 +59,11 @@ final class ControlView: TouchSurface {
         guard frame != pad.frame, !frame.isNull else { return }
         // Turning or folding the phone moves the keys away from under the fingers.
         letGo()
-        withoutAnimation {
+        CALayer.atOnce {
             pad.frame = frame
             glow.frame = pad.bounds
         }
-        for view in [keys, heldKeys] { view.frame = frame.insetBy(dx: 5, dy: 5) }
+        keys.frame = frame.insetBy(dx: 5, dy: 5)
     }
 
     /// Without the keys only a modifier that is still down can be touched, to let go of it.
@@ -79,34 +76,36 @@ final class ControlView: TouchSurface {
 
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
         model.isTouched = true
+        // First what the Mac needs, then what looks nice.
+        super.touchesBegan(touches, with: event)
         if isOn {
             for touch in touches {
                 let light = Self.light()
                 lights[ObjectIdentifier(touch)] = light
-                withoutAnimation {
+                CALayer.atOnce {
                     light.position = place(of: touch)
                     glow.addSublayer(light)
                 }
-                animate(light, "opacity", from: 0, to: 1, seconds: 0.12)
-                if !UIAccessibility.isReduceMotionEnabled { animate(light, "transform.scale", from: 0.5, to: 1, seconds: 0.18) }
+                light.fade("opacity", from: 0, to: 1, seconds: 0.12)
+                if !UIAccessibility.isReduceMotionEnabled { light.fade("transform.scale", from: 0.5, to: 1, seconds: 0.18) }
             }
         }
-        super.touchesBegan(touches, with: event)
     }
 
     override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
-        withoutAnimation {
+        if let touch = touches.first { lastPlace = place(of: touch) }
+        super.touchesMoved(touches, with: event)
+        CALayer.atOnce {
             for touch in touches { lights[ObjectIdentifier(touch)]?.position = place(of: touch) }
         }
-        super.touchesMoved(touches, with: event)
     }
 
     override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
+        if let touch = touches.first { lastPlace = place(of: touch) }
+        super.touchesEnded(touches, with: event)
         for touch in touches {
-            lastPlace = place(of: touch)
             if let light = lights.removeValue(forKey: ObjectIdentifier(touch)) { fade(light) }
         }
-        super.touchesEnded(touches, with: event)
         if lights.isEmpty { model.isTouched = false }
     }
 
@@ -118,7 +117,7 @@ final class ControlView: TouchSurface {
     }
 
     override func changed(_ outputs: [TouchReader.Output]) {
-        for view in [keys, heldKeys] { view.show(pressed: reader.pressed, held: reader.heldModifiers) }
+        keys.show(pressed: reader.pressed, held: reader.heldModifiers)
         for case .send(let message) in outputs {
             switch message {
             case .pointerMove: model.isPointing()
@@ -146,7 +145,7 @@ final class ControlView: TouchSurface {
     private func fade(_ light: CALayer) {
         CATransaction.begin()
         CATransaction.setCompletionBlock { light.removeFromSuperlayer() }
-        animate(light, "opacity", from: 1, to: 0, seconds: 0.35)
+        light.fade("opacity", from: 1, to: 0, seconds: 0.35)
         CATransaction.commit()
     }
 
@@ -156,31 +155,14 @@ final class ControlView: TouchSurface {
         ring.cornerRadius = 55
         ring.borderWidth = 2
         ring.borderColor = Self.color.cgColor
-        withoutAnimation {
+        CALayer.atOnce {
             ring.position = place
             pad.addSublayer(ring)
         }
         CATransaction.begin()
         CATransaction.setCompletionBlock { ring.removeFromSuperlayer() }
-        animate(ring, "opacity", from: 0.9, to: 0, seconds: 0.4)
-        if !UIAccessibility.isReduceMotionEnabled { animate(ring, "transform.scale", from: 0.3, to: 1, seconds: 0.4) }
-        CATransaction.commit()
-    }
-
-    private func animate(_ layer: CALayer, _ path: String, from: Double, to: Double, seconds: Double) {
-        withoutAnimation { layer.setValue(to, forKeyPath: path) }
-        let animation = CABasicAnimation(keyPath: path)
-        animation.fromValue = from
-        animation.toValue = to
-        animation.duration = seconds
-        animation.timingFunction = CAMediaTimingFunction(name: .easeOut)
-        layer.add(animation, forKey: path)
-    }
-
-    private func withoutAnimation(_ change: () -> Void) {
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        change()
+        ring.fade("opacity", from: 0.9, to: 0, seconds: 0.4)
+        if !UIAccessibility.isReduceMotionEnabled { ring.fade("transform.scale", from: 0.3, to: 1, seconds: 0.4) }
         CATransaction.commit()
     }
 }

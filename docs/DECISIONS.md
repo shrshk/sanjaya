@@ -2,6 +2,31 @@
 
 Newest first within a phase. The plan is `PLAN.md`; this file wins where they differ.
 
+## Less delay on real Wi-Fi, 2026-12-30
+
+The first long session with a phone showed 0.6 to 2.3 s of delay for its first 25 s, at 1 to 5 frames a second, and spikes of
+150 to 350 ms after that.
+
+- **Cause: the encoder shares out its bits by the frames' times.** On a slow network fewer frames go out, so each got larger,
+  up to 975 KB in a test at 2 frames a second against about 20 KB at 60. That made the network slower still.
+- **The encoder now sees evenly spaced frames**, whatever the real times are. The real time travels beside the frame.
+- **The bitrate follows the network**, from 3 to 12 Mbps. A trip 50 ms slower than the quickest one cuts it by 30 percent at
+  most five times a second, and quick trips add 20 percent a second. It was a fixed 20 before.
+- **The quickest trip of the whole session decides how many frames may be on their way.** Only the last 60 counted before, so
+  a slow spell looked like a long distance and the queue was allowed to grow.
+- **A picture that stands still is sent up to 12 more times**, which sharpens it. This happens only when nothing else is on
+  its way.
+- **VideoToolbox's data rate limits did not help.** With a page of text that changes all at once, the first frame stayed
+  above 320 KB with `DataRateLimits` and with a constant bitrate. A lower average did: 90 to 270 KB at 5 Mbps against 380 to
+  470 KB at 20.
+
+### Keys and trackpad
+
+- **Each key is a layer with its label drawn once.** A press changes one color. Before, every press drew all keys again on the
+  thread that also reads touches.
+- **What the Mac needs is sent before anything is drawn.**
+- **Coasting after a scroll runs on the Mac**, so Wi-Fi cannot make it stutter. The phone sends only the speed.
+
 ## One surface that follows the user, 2026-12-30
 
 The owner wants the trackpad first and the keys to come up by themselves, and pointed at taco's videos for the direction.

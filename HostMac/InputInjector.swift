@@ -17,6 +17,8 @@ final class InputInjector: @unchecked Sendable {
     private var pointerMoved = 0.0
     private var clicks: Int64 = 1
     private var scrollRest = CGSize.zero
+    private var isScrolling = false
+    private let coasting = Coasting()
 
     /// Where the pointer is and how many moves of this session that includes. From any thread.
     struct Place { var point = CGPoint.zero, moves = UInt32(0), time = 0.0 }
@@ -40,6 +42,7 @@ final class InputInjector: @unchecked Sendable {
     /// Called whenever a session ends, so nothing stays pressed on the Mac.
     func releaseAll() {
         shared.withLock { $0 = Place() }
+        coasting.stop()
         for button in buttonsDown { press(button, false, 1) }
         // Plain keys first: letting go of command before the letter could type it.
         for usage in keysDown.sorted(by: { !isModifier($0) && isModifier($1) }) { key(usage, .up) }
@@ -174,10 +177,23 @@ final class InputInjector: @unchecked Sendable {
 
     private func scroll(_ dx: Double, _ dy: Double, _ phase: ScrollPhase) {
         // The event takes whole points. What is left over goes into the next one.
+        if phase != .changed { coasting.stop() }
+        if phase == .ended || phase == .cancelled {
+            if isScrolling { postScroll(0, 0, phase) }
+            // The speed the fingers had. The page rolls on from there.
+            if isScrolling, phase == .ended { coasting.start(dx, dy) }
+            isScrolling = false
+            return
+        }
+        isScrolling = true
         scrollRest = phase == .began ? .zero : CGSize(width: scrollRest.width + dx, height: scrollRest.height + dy)
         let x = scrollRest.width.rounded(.towardZero), y = scrollRest.height.rounded(.towardZero)
         scrollRest = CGSize(width: scrollRest.width - x, height: scrollRest.height - y)
         if phase == .changed, x == 0, y == 0 { return }
+        postScroll(x, y, phase)
+    }
+
+    private func postScroll(_ x: CGFloat, _ y: CGFloat, _ phase: ScrollPhase) {
         guard let event = CGEvent(
             scrollWheelEvent2Source: source, units: .pixel, wheelCount: 2, wheel1: Int32(clamping: Int(y.inRange)),
             wheel2: Int32(clamping: Int(x.inRange)), wheel3: 0) else { return }

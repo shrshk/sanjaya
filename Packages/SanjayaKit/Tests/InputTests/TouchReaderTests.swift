@@ -98,11 +98,34 @@ private func typed(_ usage: UInt16) -> [Message] { [.key(usage: usage, state: .d
     hand.down(2, s, 0.02)
     hand.move(1, a, by: 0, 10, 0.04)
     hand.move(2, s, by: 0, 20, 0.05)
-    hand.up(1, 0.1)
-    hand.up(2, 0.11)
+    hand.up(1, 0.2)
+    hand.up(2, 0.21)
     #expect(hand.sent == [
         .scroll(dx: 0, dy: 0, phase: .began), .scroll(dx: 0, dy: 16, phase: .changed), .scroll(dx: 0, dy: 0, phase: .ended),
     ])
+}
+
+@Test func aThrownPageCoastsUntilAFingerComesDown() {
+    var hand = Hand()
+    hand.down(1, a, 0)
+    hand.down(2, s, 0.01)
+    for step in 1...10 {
+        hand.move(1, a, by: 0, CGFloat(step * 10), 0.02 + Double(step) * 0.01)
+        hand.move(2, s, by: 0, CGFloat(step * 10), 0.02 + Double(step) * 0.01)
+    }
+    hand.up(1, 0.13)
+    hand.up(2, 0.14)
+    // 10 points in 10 ms, times the gain of scrolling.
+    guard case .scroll(let dx, let dy, .ended) = hand.sent.last else {
+        Issue.record("no end")
+        return
+    }
+    #expect(dx == 0 && abs(dy - 1600) < 40)
+    hand.sent = []
+    hand.down(3, a, 0.5)
+    hand.up(3, 0.55)
+    hand.down(4, a, 0.7)
+    #expect(hand.sent == [.scroll(dx: 0, dy: 0, phase: .cancelled), .key(usage: a, state: .down), .key(usage: a, state: .up)])
 }
 
 @Test func holdThenDragHoldsTheMouseButton() {

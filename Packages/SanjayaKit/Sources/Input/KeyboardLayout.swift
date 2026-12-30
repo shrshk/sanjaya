@@ -49,6 +49,7 @@ public struct KeyboardLayout: Sendable {
         public let frame: CGRect
     }
 
+    public let size: CGSize
     public let keys: [Placed]
 
     public init(size: CGSize) {
@@ -67,6 +68,7 @@ public struct KeyboardLayout: Sendable {
             y += height * unit
         }
         keys = placed
+        self.size = size
     }
 
     public func key(at point: CGPoint) -> Key? { keys.first { $0.frame.contains(point) }?.key }

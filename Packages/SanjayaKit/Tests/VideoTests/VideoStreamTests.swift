@@ -179,9 +179,9 @@ func recordFrames(codec: VideoCodec) throws {
 @Test func onlyAFewFramesAreOnTheirWayAtOnce() {
     let gate = FrameGate()
     let ms: UInt64 = 1_000_000
-    // Before the first answer there is no limit: this phone may never send one.
+    // The first frames are the largest, so they are not sent blindly either.
     for number in 1...5 as ClosedRange<UInt32> { gate.sent(number, captured: 0, now: 10 * ms) }
-    #expect(gate.isOpen)
+    #expect(!gate.isOpen)
     // 5 ms there and back: three at most.
     gate.arrived(2, now: 15 * ms)
     #expect(!gate.isOpen)
@@ -209,6 +209,31 @@ func recordFrames(codec: VideoCodec) throws {
     #expect(!gate.isOpen)
 }
 
+@Test func aSlowSpellMakesNoLongerQueueAndSmallerFrames() {
+    let gate = FrameGate()
+    let ms: UInt64 = 1_000_000
+    gate.sent(1, captured: 0, now: 0)
+    gate.arrived(1, now: 5 * ms)
+    #expect(gate.bitsPerSecond == 12_000_000)
+    var now = 5 * ms
+    for number in 2...80 as ClosedRange<UInt32> {
+        gate.sent(number, captured: now, now: now)
+        now += 500 * ms
+        gate.arrived(number, now: now)
+    }
+    #expect(gate.bitsPerSecond == 3_000_000)
+    for number in 81...83 as ClosedRange<UInt32> { gate.sent(number, captured: now, now: now) }
+    #expect(!gate.isOpen)
+    // Quick again: the picture gets its quality back within a quarter of a minute.
+    gate.arrived(83, now: now + 5 * ms)
+    for number in 84...100 as ClosedRange<UInt32> {
+        now += 1100 * ms
+        gate.sent(number, captured: now, now: now)
+        gate.arrived(number, now: now + 5 * ms)
+    }
+    #expect(gate.bitsPerSecond == 12_000_000)
+}
+
 @Test func thePictureFitsThePhone() {
     let air = (width: 2940, height: 1912)
     #expect(pictureSize(ofScreen: air, in: nil) == air)
@@ -217,4 +242,44 @@ func recordFrames(codec: VideoCodec) throws {
     #expect(pictureSize(ofScreen: air, in: (2000, 600)) == (922, 600))
     #expect(pictureSize(ofScreen: air, in: (0, 500)) == air)
     #expect(pictureSize(ofScreen: air, in: (1, 1)) == (160, 160))
+}
+
+/// A page of noise that is different every time, which is hard to encode.
+private func noise(_ width: Int, _ height: Int, _ seed: UInt64) throws -> CVPixelBuffer {
+    var made: CVPixelBuffer?
+    let attributes = [kCVPixelBufferIOSurfacePropertiesKey: [:]] as CFDictionary
+    CVPixelBufferCreate(nil, width, height, kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange, attributes, &made)
+    let buffer = try #require(made)
+    CVPixelBufferLockBaseAddress(buffer, [])
+    defer { CVPixelBufferUnlockBaseAddress(buffer, []) }
+    let row = CVPixelBufferGetBytesPerRowOfPlane(buffer, 0)
+    let luma = try #require(CVPixelBufferGetBaseAddressOfPlane(buffer, 0)).assumingMemoryBound(to: UInt64.self)
+    var state = seed &* 0x9E37_79B9_7F4A_7C15 | 1
+    for index in 0..<(row * height / 8) {
+        state ^= state << 13
+        state ^= state >> 7
+        state ^= state << 17
+        luma[index] = state & 0x7F7F_7F7F_7F7F_7F7F | 0x1010_1010_1010_1010
+    }
+    memset(CVPixelBufferGetBaseAddressOfPlane(buffer, 1), 128, CVPixelBufferGetBytesPerRowOfPlane(buffer, 1) * height / 2)
+    return buffer
+}
+
+/// On a slow network fewer frames go out. If each then got larger, the network would only get slower.
+@Test func framesDoNotGrowWhenThereAreFewer() throws {
+    final class Box: @unchecked Sendable { var frames: [EncodedFrame] = [] }
+    func sizes(secondsApart: Double) throws -> [Int] {
+        let box = Box()
+        let encoder = try VideoEncoder(VideoEncoderSettings(width: 1280, height: 832)) { box.frames.append($0) }
+        for index in 0..<24 {
+            try encoder.encode(noise(1280, 832, UInt64(index + 1)), at: CMTime(seconds: 1 + Double(index) * secondsApart, preferredTimescale: 1_000_000))
+            encoder.finish()
+        }
+        // What the frame says about its capture must stay true.
+        #expect(abs(Double(box.frames[10].captured) / 1e9 - (1 + 10 * secondsApart)) < 0.001)
+        return box.frames.map(\.units.count)
+    }
+    let quick = try sizes(secondsApart: 1.0 / 60), slow = try sizes(secondsApart: 0.5)
+    let usual = quick.suffix(12).reduce(0, +) / 12
+    #expect(slow.suffix(12).reduce(0, +) / 12 < usual * 3 / 2)
 }

@@ -89,7 +89,8 @@ decides the character. Modifiers are keys like any other (0xE0 to 0xE7). `fn` ha
 as `0xFF00`. The host keeps the set of keys and buttons that are down and releases them all when the session ends for
 any reason.
 
-**Pointer and scroll.** Values are points on the Mac's display, after the client's acceleration curve.
+**Pointer and scroll.** Values are points on the Mac's display, after the client's acceleration curve. With `ended`, dx and dy
+are the speed of the fingers in points a second, and the Mac lets the page coast from there. `cancelled` stops it.
 
 **Clock offset.** With `t1` sent, `t2` received, `t3` replied and `t4` the arrival of the `pong`, the other clock is ahead
 by `((t2 - t1) + (t3 - t4)) / 2` and the round trip is `(t4 - t1) - (t3 - t2)`. The client keeps the offset from the
