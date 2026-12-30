@@ -57,7 +57,7 @@ struct LockCover: View {
         ZStack {
             Color.black
             VStack(spacing: 20) {
-                Image(systemName: "eye.slash").font(.system(size: 44)).foregroundStyle(.secondary)
+                LogoView().foregroundStyle(.indigo)
                 if lock.isLocked {
                     Button("Unlock") {
                         Task {

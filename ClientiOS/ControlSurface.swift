@@ -32,6 +32,8 @@ final class ControlView: TouchSurface {
     private let keys = KeysView()
     private let pad = CAGradientLayer()
     private let glow = CALayer()
+    /// Very faint, like the mark on a laptop. It goes with the glow when the keys come.
+    private let mark = CAShapeLayer()
     private var lights: [ObjectIdentifier: CALayer] = [:]
     private var lastPlace = CGPoint.zero
     private static let color = UIColor.systemIndigo
@@ -48,6 +50,8 @@ final class ControlView: TouchSurface {
         pad.masksToBounds = true
         layer.addSublayer(pad)
         pad.addSublayer(glow)
+        mark.fillColor = UIColor(white: 1, alpha: 0.055).cgColor
+        glow.addSublayer(mark)
         addSubview(keys)
     }
 
@@ -62,6 +66,12 @@ final class ControlView: TouchSurface {
         CALayer.atOnce {
             pad.frame = frame
             glow.frame = pad.bounds
+            let width = min(pad.bounds.width * 0.2, 130)
+            let place = pad.bounds.insetBy(dx: (pad.bounds.width - width) / 2, dy: 0)
+            let path = CGMutablePath()
+            path.addPath(Logo.lids(in: place))
+            path.addPath(Logo.wheel(in: place))
+            mark.path = path
         }
         keys.frame = frame.insetBy(dx: 5, dy: 5)
     }

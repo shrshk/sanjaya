@@ -36,7 +36,7 @@ struct SessionView: View {
             .overlay {
                 if model.state != .connected {
                     VStack(spacing: 12) {
-                        ProgressView()
+                        LogoView(width: 84, isTurning: true).foregroundStyle(.indigo)
                         Text(model.state == .connecting ? "Connecting to \(mac.name)…" : "Looking for \(mac.name)…")
                         if model.isStuck { StuckHelp { model.close() } }
                     }
