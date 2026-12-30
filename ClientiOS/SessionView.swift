@@ -6,8 +6,7 @@ import SwiftUI
 struct SessionView: View {
     let model: ClientModel
     let mac: SavedMac
-    @AppStorage("showsKeyboard") private var showsKeyboard = false
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @AppStorage("showsNumbers") private var showsNumbers = true
 
     var body: some View {
         halves
@@ -42,66 +41,113 @@ struct SessionView: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .overlay(alignment: .bottomTrailing) {
+                if showsNumbers, model.state == .connected { SessionNumbers(model: model) }
+            }
     }
 
     private var controls: some View {
         VStack(spacing: 0) {
-            SessionBar(model: model, mac: mac, showsKeyboard: $showsKeyboard)
-            ZStack {
-                if showsKeyboard {
-                    KeyboardSurface(send: model.send, isOn: model.state == .connected)
-                        .transition(reduceMotion ? .opacity : .move(edge: .bottom))
-                        .zIndex(1)
-                } else {
-                    TrackpadSurface(send: model.send, isOn: model.state == .connected)
-                        .transition(reduceMotion ? .opacity : .scale(scale: 0.92).combined(with: .opacity))
-                }
-            }
-            .clipped()
-            .animation(.snappy(duration: 0.3), value: showsKeyboard)
+            SessionBar(model: model, showsNumbers: $showsNumbers)
+            ControlSurface(model: model, isOn: model.state == .connected, showsKeys: model.showsKeys)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 
+/// Along the fold: the Mac's open apps, and what is not on a Mac keyboard.
 private struct SessionBar: View {
     let model: ClientModel
-    let mac: SavedMac
-    @Binding var showsKeyboard: Bool
-    @State private var numbers = VideoSink.Numbers()
-    @AppStorage("showsNumbers") private var showsNumbers = true
+    @Binding var showsNumbers: Bool
 
     var body: some View {
-        HStack(spacing: 14) {
-            Button("Close", systemImage: "xmark") { model.close() }
-            Button { showsNumbers.toggle() } label: {
-                Text(showsNumbers ? line : mac.name).font(.caption.monospacedDigit()).lineLimit(1).minimumScaleFactor(0.7)
+        HStack(spacing: 10) {
+            Menu {
+                Toggle("Show delay", systemImage: "speedometer", isOn: $showsNumbers)
+                Button("Disconnect", systemImage: "xmark") { model.close() }
+            } label: {
+                Label("Session", systemImage: "ellipsis").frame(width: 36, height: 40).contentShape(.rect)
             }
-            Spacer()
+            AppRow(model: model)
             PasteButton(payloadType: String.self) { texts in
                 Task { @MainActor in texts.forEach(model.type) }
             }
-            .labelStyle(.iconOnly).controlSize(.mini).disabled(model.state != .connected)
-            Button { showsKeyboard.toggle() } label: {
+            .controlSize(.mini).disabled(model.state != .connected)
+            Button { model.toggleKeys() } label: {
                 Label(
-                    showsKeyboard ? "Show trackpad" : "Show keyboard",
-                    systemImage: showsKeyboard ? "keyboard.chevron.compact.down" : "keyboard")
+                    model.showsKeys ? "Hide keys" : "Show keys",
+                    systemImage: model.showsKeys ? "keyboard.chevron.compact.down" : "keyboard")
                     .font(.title3)
-                    .frame(width: 48, height: 34)
+                    .frame(width: 44, height: 40)
                     .contentShape(.rect)
             }
-            .foregroundStyle(.primary)
         }
         .labelStyle(.iconOnly)
-        .foregroundStyle(.secondary)
-        .padding(.horizontal, 12)
-        .frame(height: 34)
-        .task {
-            while !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(1))
-                numbers = model.video.takeNumbers()
+        .tint(.primary)
+        .padding(.horizontal, 8)
+        .frame(height: 42)
+    }
+}
+
+private struct AppRow: View {
+    let model: ClientModel
+
+    var body: some View {
+        ScrollViewReader { row in
+            ScrollView(.horizontal) {
+                HStack(spacing: 4) {
+                    ForEach(model.apps) { app in
+                        Button { model.send(.bringForward(app: app.id)) } label: { icon(app) }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel(app.name)
+                            .accessibilityAddTraits(app.isFront ? .isSelected : [])
+                    }
+                }
+            }
+            .scrollIndicators(.hidden)
+            .onChange(of: model.apps.first(where: \.isFront)?.id) { _, front in
+                withAnimation { row.scrollTo(front) }
             }
         }
+        .frame(maxWidth: .infinity)
+    }
+
+    private func icon(_ app: OpenApp) -> some View {
+        VStack(spacing: 2) {
+            Group {
+                if let image = model.icons[app.id] {
+                    Image(uiImage: image).resizable()
+                } else {
+                    RoundedRectangle(cornerRadius: 7).fill(.quaternary)
+                }
+            }
+            .frame(width: 30, height: 30)
+            .opacity(app.isFront ? 1 : 0.65)
+            Capsule().fill(app.isFront ? AnyShapeStyle(.indigo) : AnyShapeStyle(.clear)).frame(width: 14, height: 3)
+        }
+        .frame(width: 38, height: 40)
+        .contentShape(.rect)
+    }
+}
+
+/// How the session is doing, on a corner of the picture.
+private struct SessionNumbers: View {
+    let model: ClientModel
+    @State private var numbers = VideoSink.Numbers()
+
+    var body: some View {
+        Text(line)
+            .font(.caption2.monospacedDigit())
+            .padding(.horizontal, 8).padding(.vertical, 3)
+            .background(.black.opacity(0.55), in: .capsule)
+            .padding(6)
+            .allowsHitTesting(false)
+            .task {
+                while !Task.isCancelled {
+                    try? await Task.sleep(for: .seconds(1))
+                    numbers = model.video.takeNumbers()
+                }
+            }
     }
 
     private var line: String {

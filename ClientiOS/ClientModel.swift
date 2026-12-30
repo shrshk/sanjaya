@@ -20,10 +20,17 @@ final class ClientModel {
     private(set) var macs: [SavedMac]
     private(set) var current: SavedMac?
     private(set) var state = State.connecting
+    private(set) var apps: [OpenApp] = []
+    private(set) var icons: [Int32: UIImage] = [:]
+    /// Whether the lower half shows its keys or is a bare trackpad.
+    private(set) var showsKeys = false
     var problem: String?
 
     @ObservationIgnored let video = VideoSink()
     @ObservationIgnored let pointer = Pointer()
+    /// A finger is on the lower half.
+    @ObservationIgnored var isTouched = false { didSet { if isTouched { keysSoon?.cancel() } } }
+    @ObservationIgnored private var keysSoon: Task<Void, Never>?
     @ObservationIgnored private var space: Message?
     @ObservationIgnored private var link: Link?
     @ObservationIgnored private var attempt: Attempt?
@@ -89,6 +96,40 @@ final class ClientModel {
         pointer.sending(message)
     }
 
+    // MARK: Keys or trackpad
+
+    func toggleKeys() {
+        keysSoon?.cancel()
+        showsKeys.toggle()
+    }
+
+    func isPointing() {
+        if showsKeys { showsKeys = false }
+    }
+
+    /// The click that led here may be the first of two, and the second must not land on a key.
+    private func textFocused() {
+        guard !isTouched, !showsKeys else { return }
+        keysSoon?.cancel()
+        keysSoon = Task {
+            try? await Task.sleep(for: .milliseconds(280))
+            if !Task.isCancelled { showsKeys = true }
+        }
+    }
+
+    private func take(_ message: Message) {
+        switch message {
+        case .cursorShape(let shape): pointer.take(shape)
+        case .cursorPlace(let place): pointer.take(place)
+        case .textFocused: textFocused()
+        case .apps(let new):
+            apps = new
+            icons = icons.filter { icon in new.contains { $0.id == icon.key } }
+        case .appIcon(let app, let png): icons[app] = UIImage(data: png)
+        default: break
+        }
+    }
+
     /// The pixels there are for the picture.
     func setSpace(_ size: CGSize) {
         let new = Message.pictureSpace(width: UInt16(clamping: Int(size.width)), height: UInt16(clamping: Int(size.height)))
@@ -113,6 +154,7 @@ final class ClientModel {
         attempt?.cancel()
         attempt = nil
         link = nil
+        keysSoon?.cancel()
         UIApplication.shared.isIdleTimerDisabled = false
     }
 
@@ -120,6 +162,8 @@ final class ClientModel {
         guard let mac = current, !isPaused else { return }
         stop()
         pointer.reset()
+        apps = []
+        icons = [:]
         state = .connecting
         let number = tries
         var events = HostConnector.Events()
@@ -130,8 +174,8 @@ final class ClientModel {
         }
         events.message = { message in
             switch message {
-            case .cursorShape(let shape): Task { @MainActor in if self.tries == number { self.pointer.take(shape) } }
-            case .cursorPlace(let place): Task { @MainActor in if self.tries == number { self.pointer.take(place) } }
+            case .cursorShape, .cursorPlace, .textFocused, .apps, .appIcon:
+                Task { @MainActor in if self.tries == number { self.take(message) } }
             default: video.take(message)
             }
         }

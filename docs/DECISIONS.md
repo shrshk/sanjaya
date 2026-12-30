@@ -2,15 +2,19 @@
 
 Newest first within a phase. The plan is `PLAN.md`; this file wins where they differ.
 
-## Trackpad first, 2026-12-30
+## One surface that follows the user, 2026-12-30
 
-The owner asked for this after using the app. The plan has one surface that is both keyboard and trackpad.
+The owner wants the trackpad first and the keys to come up by themselves, and pointed at taco's videos for the direction.
+The look, the icons and the code here are our own.
 
-- **The lower half opens as a plain trackpad**, and a button slides the keyboard over it. The app remembers the last
-  choice.
-- **The keyboard still moves the pointer**, so nobody has to switch back in the middle of typing.
-- **A tap on the plain trackpad clicks.** Two fingers belong together there however far apart they are, because nobody
+- **The lower half is a bare trackpad until there is something to type into.** The Mac tells the phone when a text element
+  gets the focus or is clicked. It asks Accessibility for the element's role only, never its text. Moving the pointer
+  fades the keys. A button does both by hand, for apps that do not describe their text fields.
+- **A tap on the bare trackpad clicks.** Two fingers belong together there however far apart they are, because nobody
   types on it.
+- **The keys wait 0.28 s after a click**, so the second tap of a double click never types a letter.
+- **What had the focus before the session does not bring up the keys.** The app opens as a trackpad.
+- **The open apps are on a bar along the fold.** Tapping one works like a click in the Dock.
 
 ## Less delay, 2026-12-29
 

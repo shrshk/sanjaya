@@ -2,54 +2,90 @@ import SanjayaInput
 import SanjayaProtocol
 import SwiftUI
 
-/// A plain trackpad. Light follows each finger, and a click sends out a ring.
-struct TrackpadSurface: UIViewRepresentable {
-    let send: (Message) -> Void
+/// The trackpad and the keyboard in one place. The keys fade away when a finger moves the pointer and come back when
+/// there is something to type into. On the bare trackpad light follows each finger, and a click sends out a ring.
+struct ControlSurface: UIViewRepresentable {
+    let model: ClientModel
     let isOn: Bool
+    let showsKeys: Bool
 
-    func makeUIView(context: Context) -> TrackpadView { TrackpadView(send) }
+    func makeUIView(context: Context) -> ControlView { ControlView(model) }
 
-    func updateUIView(_ view: TrackpadView, context: Context) {
-        view.send = send
+    func updateUIView(_ view: ControlView, context: Context) {
         view.isOn = isOn
+        view.showsKeys = showsKeys
     }
 }
 
-final class TrackpadView: TouchSurface {
+final class ControlView: TouchSurface {
+    var showsKeys = false {
+        didSet {
+            guard showsKeys != oldValue else { return }
+            glow.opacity = showsKeys ? 0 : 1
+            UIView.animate(withDuration: showsKeys ? 0.18 : 0.25, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction]) {
+                self.keys.alpha = self.showsKeys ? 1 : 0
+            }
+        }
+    }
+
+    private let model: ClientModel
+    private let keys = KeysView(onlyHeld: false)
+    private let heldKeys = KeysView(onlyHeld: true)
     private let pad = CAGradientLayer()
+    private let glow = CALayer()
     private var lights: [ObjectIdentifier: CALayer] = [:]
     private var lastPlace = CGPoint.zero
     private static let color = UIColor.systemIndigo
 
-    override init(_ send: @escaping (Message) -> Void) {
-        super.init(send)
-        accessibilityLabel = "Mac trackpad"
+    init(_ model: ClientModel) {
+        self.model = model
+        super.init { [model] in model.send($0) }
+        accessibilityLabel = "Mac keyboard and trackpad"
         pad.colors = [UIColor(white: 0.17, alpha: 1).cgColor, UIColor(white: 0.11, alpha: 1).cgColor]
         pad.borderColor = UIColor(white: 1, alpha: 0.1).cgColor
         pad.borderWidth = 1
-        pad.cornerRadius = 22
+        pad.cornerRadius = 16
         pad.cornerCurve = .continuous
         pad.masksToBounds = true
         layer.addSublayer(pad)
+        pad.addSublayer(glow)
+        keys.alpha = 0
+        addSubview(keys)
+        addSubview(heldKeys)
     }
 
     required init?(coder: NSCoder) { nil }
 
     override func layoutSubviews() {
         super.layoutSubviews()
-        withoutAnimation { pad.frame = bounds.insetBy(dx: 10, dy: 8) }
+        let frame = bounds.insetBy(dx: 4, dy: 3)
+        guard frame != pad.frame, !frame.isNull else { return }
+        // Turning or folding the phone moves the keys away from under the fingers.
+        letGo()
+        withoutAnimation {
+            pad.frame = frame
+            glow.frame = pad.bounds
+        }
+        for view in [keys, heldKeys] { view.frame = frame.insetBy(dx: 5, dy: 5) }
+    }
+
+    /// Without the keys only a modifier that is still down can be touched, to let go of it.
+    override func key(at point: CGPoint) -> Key? {
+        let key = keys.key(at: convert(point, to: keys))
+        return showsKeys || key?.usage.map(reader.heldModifiers.contains) ?? false ? key : nil
     }
 
     // MARK: Light
 
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
+        model.isTouched = true
         if isOn {
             for touch in touches {
                 let light = Self.light()
                 lights[ObjectIdentifier(touch)] = light
                 withoutAnimation {
                     light.position = place(of: touch)
-                    pad.addSublayer(light)
+                    glow.addSublayer(light)
                 }
                 animate(light, "opacity", from: 0, to: 1, seconds: 0.12)
                 if !UIAccessibility.isReduceMotionEnabled { animate(light, "transform.scale", from: 0.5, to: 1, seconds: 0.18) }
@@ -71,16 +107,25 @@ final class TrackpadView: TouchSurface {
             if let light = lights.removeValue(forKey: ObjectIdentifier(touch)) { fade(light) }
         }
         super.touchesEnded(touches, with: event)
+        if lights.isEmpty { model.isTouched = false }
     }
 
     override func letGo() {
         lights.values.forEach(fade)
         lights = [:]
+        model.isTouched = false
         super.letGo()
     }
 
     override func changed(_ outputs: [TouchReader.Output]) {
-        if outputs.contains(.tick) { ring(at: lastPlace) }
+        for view in [keys, heldKeys] { view.show(pressed: reader.pressed, held: reader.heldModifiers) }
+        for case .send(let message) in outputs {
+            switch message {
+            case .pointerMove: model.isPointing()
+            case .button(_, isDown: false, _) where !showsKeys: ring(at: lastPlace)
+            default: break
+            }
+        }
         // Holding has taken hold of something: the light stays bigger until the finger lifts.
         if outputs.contains(.grab) { lights.values.forEach { $0.setValue(1.35, forKeyPath: "transform.scale") } }
     }

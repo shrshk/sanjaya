@@ -40,8 +40,12 @@ Every message is a 5-byte header and a payload.
 | `0x23` | `scroll` | client | dx `f32`, dy `f32`, phase `u8` (0 began, 1 changed, 2 ended, 3 cancelled) |
 | `0x24` | `text` | client | UTF-8, 4096 bytes at most |
 | `0x25` | `pointerTo` | client | x `f32`, y `f32`, from 0, 0 at the picture's top left to 1, 1 at its bottom right |
+| `0x26` | `bringForward` | client | app `i32` |
 | `0x30` | `cursorShape` | host | hot spot x and y, width, height, all `f32` in points, then a PNG of 60,000 bytes at most |
 | `0x31` | `cursorPlace` | host | x `f32`, y `f32` in points from the display's top left, display width and height `f32`, moves `u32` |
+| `0x32` | `textFocused` | host | none |
+| `0x33` | `apps` | host | count `u8`, 200 at most, then for each: app `i32`, flags `u8` (bit 0: in front), name length `u8`, name UTF-8 |
+| `0x34` | `appIcon` | host | app `i32`, then a PNG of 60,000 bytes at most |
 | `0x40` | `pair` | client | the code from the QR, 16 bytes |
 | `0x41` | `paired` | host | none |
 
@@ -74,6 +78,11 @@ room. Without any answers there is no limit.
 
 **Pointer place.** `moves` counts the `pointerMove` and `pointerTo` messages of this session that the place includes. The
 client moves its own pointer at once and takes the host's place only when `moves` equals the number it has sent.
+
+**Text focus.** The host sends `textFocused` when a text element gets the focus during the session, and after every left
+click that leaves one focused. It says nothing about which element it is or what is in it.
+
+**Apps.** `app` is a process identifier. The host sends the whole list whenever it changes, and each icon once.
 
 **Keys.** `usage` is a USB HID keyboard usage (page 0x07), so the message names a physical key and the Mac's own layout
 decides the character. Modifiers are keys like any other (0xE0 to 0xE7). `fn` has no HID usage on that page and is sent

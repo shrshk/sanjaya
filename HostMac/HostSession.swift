@@ -25,6 +25,8 @@ final class HostSession {
     @ObservationIgnored private var awake: NSObjectProtocol?
     @ObservationIgnored private var link: Link?
     @ObservationIgnored private var cursor: CursorWatcher?
+    @ObservationIgnored private var apps: AppWatcher?
+    @ObservationIgnored private let focus = TextFocusWatcher()
     private let gate = OSAllocatedUnfairLock<FrameGate?>(initialState: nil)
     private let more = OSAllocatedUnfairLock<(@Sendable () -> Void)?>(initialState: nil)
     @ObservationIgnored private let log = Logger(subsystem: "com.shrshk.sanjaya", category: "session")
@@ -64,6 +66,7 @@ final class HostSession {
     private func events() -> HostServer.Events {
         var events = HostServer.Events()
         let injector = injector
+        let focus = focus
         let gate = gate
         let more = more
         events.listening = { port in Task { @MainActor in self.port = port } }
@@ -95,7 +98,10 @@ final class HostSession {
                 more.withLock { $0 }?()
             case .pictureSpace(let width, let height):
                 Task { @MainActor in self.fit(width: Int(width), height: Int(height)) }
-            default: injector.take(message)
+            case .bringForward(let app): Task { @MainActor in AppWatcher.bringForward(app) }
+            default:
+                injector.take(message)
+                if case .button(.left, isDown: false, _) = message { focus.clicked() }
             }
         }
         events.ended = { reason in
@@ -111,6 +117,9 @@ final class HostSession {
         self.link = link
         cursor?.stop()
         cursor = nil
+        apps?.stop()
+        apps = AppWatcher(link)
+        focus.start(link)
         if awake == nil {
             // Keeps the display on, because this Mac may lock as soon as it goes dark.
             awake = ProcessInfo.processInfo.beginActivity(
@@ -139,6 +148,9 @@ final class HostSession {
         link = nil
         cursor?.stop()
         cursor = nil
+        apps?.stop()
+        apps = nil
+        focus.stop()
         if let awake { ProcessInfo.processInfo.endActivity(awake) }
         awake = nil
     }

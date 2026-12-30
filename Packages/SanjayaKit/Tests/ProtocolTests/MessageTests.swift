@@ -23,6 +23,10 @@ private let everyMessage: [Message] = [
     .frameArrived(number: 77),
     .cursorShape(CursorShape(hotX: 4, hotY: 4.5, width: 17, height: 23, png: Data([0x89, 0x50]))),
     .cursorPlace(CursorPlace(x: 10.5, y: 20, displayWidth: 1470, displayHeight: 956, moves: 3)),
+    .textFocused,
+    .apps([OpenApp(id: 501, name: "Notes", isFront: true), OpenApp(id: 70_000, name: "", isFront: false)]),
+    .appIcon(app: 501, png: Data([0x89, 0x50])),
+    .bringForward(app: 501),
 ]
 
 private func decode(_ bytes: Data) throws -> Message? {
@@ -70,4 +74,10 @@ func cutShortNeverPassesAsTheSame(message: Message) throws {
 @Test func longTextIsCutBetweenCharacters() throws {
     let long = String(repeating: "é", count: 3000)
     #expect(try decode(Message.text(long).encoded()) == .text(String(repeating: "é", count: 2048)))
+}
+
+@Test func theLongestListOfAppsFitsOneMessage() throws {
+    let apps = (0..<300).map { OpenApp(id: $0, name: String(repeating: "x", count: 400), isFront: false) }
+    guard case .apps(let received)? = try decode(Message.apps(apps).encoded()) else { Issue.record("no list"); return }
+    #expect(received.count == 200)
 }

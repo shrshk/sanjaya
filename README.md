@@ -2,8 +2,8 @@
 
 # Sanjaya
 
-Use a Mac from an iPhone or iPad. The top half shows the Mac's screen, the bottom half is a trackpad. A button
-slides a Mac keyboard over it, which also works as a trackpad. On a folding iPhone the two halves meet at the fold.
+Use a Mac from an iPhone or iPad. The top half shows the Mac's screen, the bottom half is a trackpad. Its
+Mac keys light up when there is something to type into, and fade when you point. On a folding iPhone the two halves meet at the fold.
 
 Sanjaya, in the Mahabharata, is given the sight to describe a far-off battlefield to a king who stays in his palace.
 He is also the king's charioteer, so the eye in the logo has a wheel in it. The line across it is the fold.
@@ -20,16 +20,19 @@ He is also the king's charioteer, so the eye in the logo has a wheel in it. The 
 1. Start Sanjaya Host on the Mac and allow the two permissions it asks for: Screen Recording and Accessibility.
 2. In its menu, choose **Pair a Phone**. In Sanjaya on the phone, scan the code.
 
-| On the trackpad or the keyboard | Does |
+| On the lower half | Does |
 |---|---|
-| Tap | Clicks on the trackpad, types the key on the keyboard |
-| Drag | Moves the pointer |
+| Tap | Clicks, or types the key when the keys show |
+| Drag | Moves the pointer, and the keys fade |
 | Drag with two fingers | Scrolls |
 | Tap with two fingers | Right-clicks |
 | Hold until it buzzes, then drag | Drags. Arrows and delete repeat instead |
-| Tap ⌘, ⌥, ⌃, ⇧ or fn on the keyboard | Keeps it down for the next key or click |
+| Tap ⌘, ⌥, ⌃, ⇧ or fn | Keeps it down for the next key or click |
 
-A tap on the picture clicks there.
+A tap on the picture clicks there. The keys come up by themselves when a text field on the Mac gets the focus. Some apps do
+not tell macOS about their text fields. For those there is a button at the right end of the bar.
+
+The bar along the fold shows the Mac's open apps. Tap one to bring it forward.
 
 ## Build
 

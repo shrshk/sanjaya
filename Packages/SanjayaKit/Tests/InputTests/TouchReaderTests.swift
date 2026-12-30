@@ -252,3 +252,16 @@ private func clicked(_ button: MouseButton, _ count: UInt8 = 1) -> [Message] {
     _ = reader.began(2, at: CGPoint(x: 350, y: 50), on: nil, time: 0.02)
     #expect(reader.moved(1, to: CGPoint(x: 50, y: 70), time: 0.05) == [.send(.scroll(dx: 0, dy: 0, phase: .began))])
 }
+
+/// Command is tapped while the keys show. Moving the pointer then hides them, and the click still has it.
+@Test func aTappedModifierWaitsForTheClickOnTheTrackpad() {
+    var hand = Hand()
+    hand.down(1, command, 0)
+    hand.up(1, 0.1)
+    hand.down(2, a, 1)
+    hand.move(2, a, by: 20, 1.05)
+    hand.up(2, 1.1)
+    hand.take(hand.reader.began(3, at: .zero, on: nil, time: 2))
+    hand.take(hand.reader.ended(3, time: 2.05))
+    #expect(hand.sent == [.key(usage: command, state: .down)] + clicked(.left) + [.key(usage: command, state: .up)])
+}

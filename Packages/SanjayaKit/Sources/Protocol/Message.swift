@@ -23,6 +23,12 @@ public enum Message: Equatable, Sendable {
     case paired
     case cursorShape(CursorShape)
     case cursorPlace(CursorPlace)
+    /// The user can type now: a text field on the Mac has just got the focus, or was just clicked.
+    case textFocused
+    /// The apps that are open, in the order they were started.
+    case apps([OpenApp])
+    case appIcon(app: Int32, png: Data)
+    case bringForward(app: Int32)
 }
 
 public enum Role: UInt8, Sendable { case host, client }
@@ -102,6 +108,19 @@ public struct CursorPlace: Equatable, Sendable {
     }
 }
 
+public struct OpenApp: Equatable, Sendable, Identifiable {
+    /// Its process identifier.
+    public var id: Int32
+    public var name: String
+    public var isFront: Bool
+
+    public init(id: Int32, name: String, isFront: Bool) {
+        self.id = id
+        self.name = name
+        self.isFront = isFront
+    }
+}
+
 public enum WireError: Error, Equatable {
     case tooLong
     case malformed
@@ -126,8 +145,8 @@ public struct Header: Equatable, Sendable {
 private enum Kind: UInt8 {
     case hello = 0x01, bye, ping, pong
     case videoConfig = 0x10, videoFrame, keyframeRequest, pictureSpace, frameArrived
-    case key = 0x20, pointerMove, button, scroll, text, pointerTo
-    case cursorShape = 0x30, cursorPlace
+    case key = 0x20, pointerMove, button, scroll, text, pointerTo, bringForward
+    case cursorShape = 0x30, cursorPlace, textFocused, apps, appIcon
     case pair = 0x40, paired
 }
 
@@ -224,6 +243,26 @@ extension Message {
             kind = .cursorPlace
             for value in [place.x, place.y, place.displayWidth, place.displayHeight] { w.float(value) }
             w.integer(place.moves)
+        case .textFocused: kind = .textFocused
+        case .apps(let apps):
+            kind = .apps
+            // Even with the longest names these fit one message.
+            let apps = apps.prefix(200)
+            w.integer(UInt8(apps.count))
+            for app in apps {
+                w.integer(app.id)
+                w.integer(UInt8(app.isFront ? 1 : 0))
+                let name = Data(app.name.shortened(toBytes: 255).utf8)
+                w.integer(UInt8(name.count))
+                w.data.append(name)
+            }
+        case .appIcon(let app, let png):
+            kind = .appIcon
+            w.integer(app)
+            w.data.append(png)
+        case .bringForward(let app):
+            kind = .bringForward
+            w.integer(app)
         }
         var whole = Writer()
         whole.integer(UInt32(w.data.count))
@@ -277,6 +316,16 @@ extension Message {
             self = .cursorPlace(CursorPlace(
                 x: try r.float(), y: try r.float(), displayWidth: try r.float(), displayHeight: try r.float(),
                 moves: try r.integer()))
+        case .textFocused: self = .textFocused
+        case .apps:
+            var apps: [OpenApp] = []
+            for _ in 0..<(try r.integer(UInt8.self)) {
+                let id = try r.integer(Int32.self), isFront = try r.integer(UInt8.self) == 1
+                apps.append(OpenApp(id: id, name: try r.string(Int(r.integer(UInt8.self))), isFront: isFront))
+            }
+            self = .apps(apps)
+        case .appIcon: self = .appIcon(app: try r.integer(), png: r.rest())
+        case .bringForward: self = .bringForward(app: try r.integer())
         }
     }
 }
