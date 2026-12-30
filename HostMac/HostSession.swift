@@ -107,6 +107,7 @@ final class HostSession {
             case .pictureSpace(let width, let height):
                 Task { @MainActor in self.fit(width: Int(width), height: Int(height)) }
             case .bringForward(let app): Task { @MainActor in AppWatcher.bringForward(app) }
+            case .showAllApps: Task { @MainActor in AppWatcher.showAll() }
             case .textSize(let size): Task { @MainActor in self.sizer.set(size) }
             default:
                 injector.take(message)

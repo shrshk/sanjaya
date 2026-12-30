@@ -98,6 +98,10 @@ private struct SessionBar: View {
             } label: {
                 Label("Session", systemImage: "ellipsis").frame(width: 36, height: 40).contentShape(.rect)
             }
+            Button { model.send(.showAllApps) } label: {
+                Label("All apps", systemImage: "square.grid.3x3.fill").frame(width: 36, height: 40).contentShape(.rect)
+            }
+            .buttonStyle(Springy()).disabled(model.state != .connected)
             AppRow(model: model)
             PasteButton(payloadType: String.self) { texts in
                 Task { @MainActor in texts.forEach(model.type) }

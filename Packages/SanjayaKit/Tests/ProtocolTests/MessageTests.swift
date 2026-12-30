@@ -28,6 +28,7 @@ private let everyMessage: [Message] = [
     .appIcon(app: 501, png: Data([0x89, 0x50])),
     .bringForward(app: 501),
     .textSize(.larger),
+    .showAllApps,
 ]
 
 private func decode(_ bytes: Data) throws -> Message? {

@@ -50,6 +50,11 @@ final class AppWatcher {
         NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration())
     }
 
+    static func showAll() {
+        guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.apps.launcher") else { return }
+        NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration())
+    }
+
     private func png(_ icon: NSImage) -> Data? {
         let side = 96
         guard let bitmap = NSBitmapImageRep(

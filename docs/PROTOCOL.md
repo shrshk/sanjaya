@@ -42,6 +42,7 @@ Every message is a 5-byte header and a payload.
 | `0x25` | `pointerTo` | client | x `f32`, y `f32`, from 0, 0 at the picture's top left to 1, 1 at its bottom right |
 | `0x26` | `bringForward` | client | app `i32` |
 | `0x27` | `textSize` | client | size `u8` (0 normal, 1 large, 2 larger) |
+| `0x28` | `showAllApps` | client | none |
 | `0x30` | `cursorShape` | host | hot spot x and y, width, height, all `f32` in points, then a PNG of 60,000 bytes at most |
 | `0x31` | `cursorPlace` | host | x `f32`, y `f32` in points from the display's top left, display width and height `f32`, moves `u32` |
 | `0x32` | `textFocused` | host | none |
