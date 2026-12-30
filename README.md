@@ -1,4 +1,4 @@
-<img src="docs/logo/sanjaya-mac.svg" width="128" alt="Sanjaya's logo: an eye with a chariot wheel for its iris, split by a fold">
+<img src="docs/logo/sanjaya-mac.svg" width="128" alt="Sanjaya's logo: an open eye with a chariot wheel for its iris; the gap between its lids is the fold">
 
 # Sanjaya
 
@@ -6,7 +6,7 @@ Use a Mac from an iPhone or iPad. The top half shows the Mac's screen, the botto
 Mac keys light up when there is something to type into, and fade when you point. On a folding iPhone the two halves meet at the fold.
 
 Sanjaya, in the Mahabharata, is given the sight to describe a far-off battlefield to a king who stays in his palace.
-He is also the king's charioteer, so the eye in the logo has a wheel in it. The line across it is the fold.
+He is also the king's charioteer, so the eye in the logo has a wheel in it. The gap between its lids is the fold.
 
 **Early work.** Pairing, live video, typing, pointer, clicks and scrolling work from an iPhone. The delay is being worked on.
 
