@@ -333,10 +333,51 @@ private func withControl(_ usage: UInt16) -> [Message] {
     var reader = TouchReader(), output: [TouchReader.Output] = []
     output += reader.began(1, at: CGPoint(x: 300, y: 100), on: nil, time: 0)
     output += reader.began(2, at: CGPoint(x: 400, y: 100), on: nil, time: 0.01)
-    output += reader.moved(1, to: CGPoint(x: 285, y: 100), time: 0.03)
+    output += reader.moved(1, to: CGPoint(x: 300, y: 115), time: 0.03)
     output += reader.began(3, at: CGPoint(x: 500, y: 100), on: nil, time: 0.05)
     for id in 1...3 { output += reader.moved(id, to: CGPoint(x: 200 + CGFloat(id) * 100 - 130, y: 100), time: 0.1) }
     for id in 1...3 { output += reader.ended(id, time: 0.12) }
     let sent = output.compactMap { if case .send(let message) = $0 { message } else { nil } }
     #expect(sent == [.scroll(dx: 0, dy: 0, phase: .began), .scroll(dx: 0, dy: 0, phase: .cancelled)] + withControl(0x4F))
+}
+
+/// Two fingers on the trackpad that each go their own way, a step at a time.
+private func pair(_ first: CGVector, _ second: CGVector) -> [TouchReader.Output] {
+    var reader = TouchReader()
+    let starts = [CGPoint(x: 200, y: 100), CGPoint(x: 300, y: 100)]
+    var output = reader.began(0, at: starts[0], on: nil, time: 0) + reader.began(1, at: starts[1], on: nil, time: 0.01)
+    for step in 1...10 {
+        for (id, way) in [first, second].enumerated() {
+            let part = CGFloat(step) / 10
+            let point = CGPoint(x: starts[id].x + way.dx * part, y: starts[id].y + way.dy * part)
+            output += reader.moved(id, to: point, time: 0.02 + Double(step) * 0.01)
+        }
+    }
+    return output + reader.ended(0, time: 0.5) + reader.ended(1, time: 0.51)
+}
+
+private func zoomed(_ output: [TouchReader.Output]) -> CGFloat? {
+    output.reduce(1) { all, one in
+        if case .zoom(let factor) = one, let all { all * factor } else { nil }
+    }
+}
+
+@Test func fingersThatPartZoomAndNothingIsSent() throws {
+    let out = try #require(zoomed(pair(CGVector(dx: -50, dy: 0), CGVector(dx: 50, dy: 0))))
+    #expect(out > 1.6 && out <= 2)
+    let back = try #require(zoomed(pair(CGVector(dx: 30, dy: 0), CGVector(dx: -30, dy: 0))))
+    #expect(back < 0.6)
+}
+
+@Test func aRestingThumbAndAMovingFingerZoom() throws {
+    let out = try #require(zoomed(pair(.zero, CGVector(dx: 100, dy: 0))))
+    #expect(out > 1.4)
+}
+
+@Test func fingersThatGoTheSameWayScrollInEveryDirection() {
+    for way in [CGVector(dx: 60, dy: 0), CGVector(dx: -60, dy: 0), CGVector(dx: 0, dy: 60), CGVector(dx: 40, dy: 40)] {
+        let output = pair(way, CGVector(dx: way.dx * 0.8, dy: way.dy * 0.8))
+        #expect(output.first == .send(.scroll(dx: 0, dy: 0, phase: .began)))
+        #expect(!output.contains { if case .zoom = $0 { true } else { false } })
+    }
 }

@@ -29,6 +29,7 @@ The phone asks for Face ID when you open Sanjaya. You can turn that off in the â
 | Drag | Moves the pointer, and the keys fade |
 | Drag with two fingers | Scrolls |
 | Tap with two fingers | Right-clicks |
+| Pinch, here or on the picture | Zooms the picture up to five times. It follows the pointer |
 | Swipe left or right with three fingers | Goes to the next or previous desktop |
 | Swipe up with three fingers | Opens Mission Control, and closes it again |
 | Hold until it buzzes, then drag | Drags. Arrows and delete repeat instead |

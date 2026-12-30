@@ -38,6 +38,8 @@ final class ClientModel {
 
     @ObservationIgnored let video = VideoSink()
     @ObservationIgnored let pointer = Pointer()
+    /// The picture zooms itself when the fingers are on the lower half.
+    @ObservationIgnored var onZoom: ((CGFloat) -> Void)?
     /// A finger is on the lower half.
     @ObservationIgnored var isTouched = false { didSet { if isTouched { keysSoon?.cancel() } } }
     @ObservationIgnored private var keysSoon: Task<Void, Never>?

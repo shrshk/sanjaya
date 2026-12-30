@@ -8,6 +8,9 @@ final class Pointer {
     let layer = CALayer()
     /// Where the picture is, in the coordinates of the layer around this one.
     var picture = CGRect.zero { didSet { if picture != oldValue { draw() } } }
+    /// The pointer went somewhere, from 0, 0 to 1, 1 on the picture.
+    var onMove: ((CGPoint) -> Void)?
+    var spot: CGPoint? { place.map { CGPoint(x: CGFloat($0.x / $0.displayWidth), y: CGFloat($0.y / $0.displayHeight)) } }
     private var shape: CursorShape?
     private var place: CursorPlace?
     private var moves: UInt32 = 0
@@ -45,6 +48,7 @@ final class Pointer {
         guard new.moves == moves, new.displayWidth > 0, new.displayHeight > 0 else { return }
         place = new
         draw()
+        if let spot { onMove?(spot) }
     }
 
     private func move(x: Float, y: Float) {
@@ -53,6 +57,7 @@ final class Pointer {
         place?.x = min(max(x, 0), old.displayWidth - 1)
         place?.y = min(max(y, 0), old.displayHeight - 1)
         draw()
+        if let spot { onMove?(spot) }
     }
 
     private func draw() {

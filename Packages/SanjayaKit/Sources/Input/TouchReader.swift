@@ -4,7 +4,7 @@ import SanjayaProtocol
 /// Turns touches on the keyboard into keys, pointer moves, clicks and scrolls. The keyboard is also the trackpad:
 ///
 /// - a tap types the key under it, and a drag moves the pointer;
-/// - two fingers close together scroll, or right-click when they only tap;
+/// - two fingers close together scroll, or right-click when they only tap. When they part or meet they zoom;
 /// - three fingers swipe: sideways to the next desktop, up for Mission Control;
 /// - holding a key until it buzzes and then dragging drags with the mouse button down. Arrows and delete repeat instead;
 /// - a tapped modifier stays down for the next key or click, and a held one works like on a real keyboard;
@@ -20,6 +20,8 @@ public struct TouchReader {
         case tick
         /// Holding has turned into dragging, or a swipe took: a stronger one.
         case grab
+        /// The picture gets this many times as large. The Mac has no part in it.
+        case zoom(CGFloat)
     }
 
     /// How far a finger may wander and still be tapping.
@@ -40,7 +42,7 @@ public struct TouchReader {
         case undecided
         /// Held long enough to drag, but not moved yet.
         case armed
-        case pointer, scrolling, swiping, dragging, repeating, mouse(MouseButton), modifier(wasLatched: Bool)
+        case pointer, scrolling, pinching, swiping, dragging, repeating, mouse(MouseButton), modifier(wasLatched: Bool)
         /// Lifted, waiting to see whether its partner makes it a two-finger tap.
         case lifted
     }
@@ -75,7 +77,7 @@ public struct TouchReader {
     public init() {}
 
     /// Keys to draw as pressed.
-    public var pressed: Set<Key> { Set(touches.values.filter { ![.pointer, .scrolling, .swiping].contains($0.part) }.compactMap(\.key)) }
+    public var pressed: Set<Key> { Set(touches.values.filter { ![.pointer, .scrolling, .pinching, .swiping].contains($0.part) }.compactMap(\.key)) }
     public var heldModifiers: Set<UInt16> { modifiersDown }
     /// Whether `advance` has anything to do.
     public var needsTime: Bool { touches.values.contains { [.undecided, .repeating].contains($0.part) } }
@@ -124,14 +126,22 @@ public struct TouchReader {
                 output = startSwipe(others)
                 break
             }
-            if let partner = partner(of: id) {
-                touch.part = .scrolling
-                touches[partner]?.part = .scrolling
-                output = [.send(.scroll(dx: 0, dy: 0, phase: .began))]
+            if let partner = partner(of: id), let other = touches[partner] {
+                switch together(touch, at: point, other) {
+                case .undecided: break
+                case .pinching:
+                    touch.part = .pinching
+                    touches[partner]?.part = .pinching
+                default:
+                    touch.part = .scrolling
+                    touches[partner]?.part = .scrolling
+                    output = [.send(.scroll(dx: 0, dy: 0, phase: .began))]
+                }
             } else {
                 touch.part = .pointer
             }
             touch.last = point
+        case .undecided: touch.last = point
         case .armed where isFar:
             touch.part = .dragging
             touch.last = point
@@ -145,6 +155,13 @@ public struct TouchReader {
             // A finger on a mouse button may also move the pointer, once it clearly means to.
             if case .mouse = touch.part, !isFar { break }
             output = [move(from: touch.last, to: point, seconds: time - touch.moved)]
+            touch.last = point
+        case .pinching:
+            if let other = touches.first(where: { $0.key != id && $0.value.part == .pinching })?.value.last {
+                let before = hypot(touch.last.x - other.x, touch.last.y - other.y)
+                // Fingers that nearly touch would make it jump.
+                if before > 10 { output = [.zoom(max(hypot(point.x - other.x, point.y - other.y), 10) / before)] }
+            }
             touch.last = point
         case .swiping:
             output = swipe(by: CGVector(dx: (point.x - touch.last.x) / 3, dy: (point.y - touch.last.y) / 3))
@@ -167,6 +184,14 @@ public struct TouchReader {
     public mutating func ended(_ id: Int, time: Double) -> [Output] {
         guard let touch = touches[id] else { return [] }
         switch touch.part {
+        case .undecided where hypot(touch.last.x - touch.start.x, touch.last.y - touch.start.y) > Self.slop:
+            // It was about to scroll or zoom.
+            touches[id] = nil
+            return []
+        case .pinching:
+            touches[id] = nil
+            for other in touches.keys where touches[other]?.part == .pinching { touches[other] = nil }
+            return []
         case .undecided:
             if let partner = partner(of: id), arrivedTogether(id, partner) {
                 if touches[partner]?.part == .lifted {
@@ -295,10 +320,20 @@ public struct TouchReader {
         return clicks
     }
 
+    /// What two fingers are doing, once the first of them has gone far enough: pinching when the space between them changes
+    /// more than their middle moves. Undecided when the other one may just not have reported yet.
+    private func together(_ touch: Touch, at point: CGPoint, _ other: Touch) -> Part {
+        let one = CGVector(dx: point.x - touch.start.x, dy: point.y - touch.start.y)
+        let two = CGVector(dx: other.last.x - other.start.x, dy: other.last.y - other.start.y)
+        let parted = abs(hypot(point.x - other.last.x, point.y - other.last.y) - hypot(touch.start.x - other.start.x, touch.start.y - other.start.y))
+        guard parted > 0.75 * hypot(one.dx + two.dx, one.dy + two.dy) else { return .scrolling }
+        return hypot(two.dx, two.dy) < 3 && hypot(one.dx, one.dy) < 24 ? .undecided : .pinching
+    }
+
     /// The two other fingers that make three with this one, if they came down with it and are not doing something else.
     private func swipers(with touch: Touch, _ id: Int? = nil) -> [Int]? {
         let others = touches.filter {
-            $0.key != id && [.undecided, .pointer, .scrolling].contains($0.value.part)
+            $0.key != id && [.undecided, .pointer, .scrolling, .pinching].contains($0.value.part)
                 && abs($0.value.began - touch.began) <= Self.swipeDelay
         }
         return others.count == 2 ? Array(others.keys) : nil

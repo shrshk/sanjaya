@@ -72,6 +72,8 @@ final class ControlView: TouchSurface {
         return showsKeys || key?.usage.map(reader.heldModifiers.contains) ?? false ? key : nil
     }
 
+    override func zoom(_ factor: CGFloat) { model.onZoom?(factor) }
+
     // MARK: Light
 
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {

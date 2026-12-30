@@ -1,4 +1,5 @@
 import AVFoundation
+import SanjayaInput
 import SanjayaProtocol
 import SwiftUI
 
@@ -196,14 +197,15 @@ private struct SessionNumbers: View {
     }
 }
 
-/// The picture. A tap on it clicks there.
+/// The picture. A tap on it clicks there, and two fingers zoom and move it.
 private struct ScreenPicture: UIViewRepresentable {
     let model: ClientModel
 
     func makeUIView(context: Context) -> PictureView { PictureView(model) }
     func updateUIView(_ view: PictureView, context: Context) {}
 
-    final class PictureView: UIView {
+    final class PictureView: UIView, UIGestureRecognizerDelegate {
+        private var zoom = PictureZoom()
         private let model: ClientModel
         private var video: VideoSink { model.video }
         private var settled: Task<Void, Never>?
@@ -216,7 +218,24 @@ private struct ScreenPicture: UIViewRepresentable {
             clipsToBounds = true
             layer.addSublayer(video.layer)
             layer.addSublayer(model.pointer.layer)
-            video.onSize = { [weak self] in Task { @MainActor in self?.placePointer() } }
+            video.onSize = { [weak self] in Task { @MainActor in self?.place() } }
+            model.pointer.onMove = { [weak self] spot in self?.change { $0.reveal(spot) } }
+            model.onZoom = { [weak self] factor in
+                guard let self else { return }
+                // The fingers are elsewhere, so it zooms in on the pointer.
+                let spot = model.pointer.spot ?? CGPoint(x: 0.5, y: 0.5)
+                change {
+                    $0.zoom(by: factor, at: CGPoint(x: $0.frame.minX + spot.x * $0.frame.width, y: $0.frame.minY + spot.y * $0.frame.height))
+                    $0.reveal(spot)
+                }
+            }
+            let pinch = UIPinchGestureRecognizer(target: self, action: #selector(pinched))
+            let pan = UIPanGestureRecognizer(target: self, action: #selector(panned))
+            pan.minimumNumberOfTouches = 2
+            for gesture in [pinch, pan] {
+                gesture.delegate = self
+                addGestureRecognizer(gesture)
+            }
             addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(tapped)))
             isAccessibilityElement = true
             accessibilityLabel = "Mac screen"
@@ -226,11 +245,7 @@ private struct ScreenPicture: UIViewRepresentable {
 
         override func layoutSubviews() {
             super.layoutSubviews()
-            CATransaction.begin()
-            CATransaction.setDisableActions(true)
-            video.layer.frame = bounds
-            CATransaction.commit()
-            placePointer()
+            place()
             // Folding goes through many sizes. Only the last one is worth a new picture size.
             settled?.cancel()
             let pixels = CGSize(width: bounds.width * traitCollection.displayScale, height: bounds.height * traitCollection.displayScale)
@@ -241,13 +256,45 @@ private struct ScreenPicture: UIViewRepresentable {
             }
         }
 
-        private func placePointer() {
-            model.pointer.picture = video.size.map { AVMakeRect(aspectRatio: $0, insideRect: bounds) } ?? .zero
+        /// For a new size of the picture or of this view.
+        private func place() {
+            guard let size = video.size, !bounds.isEmpty else {
+                CALayer.atOnce { video.layer.frame = bounds }
+                model.pointer.picture = .zero
+                return
+            }
+            zoom.fit(AVMakeRect(aspectRatio: size, insideRect: bounds), in: bounds)
+            show()
+        }
+
+        private func change(_ change: (inout PictureZoom) -> Void) {
+            let before = zoom.frame
+            change(&zoom)
+            if zoom.frame != before { show() }
+        }
+
+        private func show() {
+            CALayer.atOnce { video.layer.frame = zoom.frame }
+            model.pointer.picture = zoom.frame
+        }
+
+        @objc private func pinched(_ pinch: UIPinchGestureRecognizer) {
+            change { $0.zoom(by: pinch.scale, at: pinch.location(in: self)) }
+            pinch.scale = 1
+        }
+
+        @objc private func panned(_ pan: UIPanGestureRecognizer) {
+            change { $0.pan(by: pan.translation(in: self)) }
+            pan.setTranslation(.zero, in: self)
+        }
+
+        func gestureRecognizer(_ one: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {
+            !(one is UITapGestureRecognizer) && !(other is UITapGestureRecognizer)
         }
 
         @objc private func tapped(_ tap: UITapGestureRecognizer) {
-            guard let size = video.size else { return }
-            let picture = AVMakeRect(aspectRatio: size, insideRect: bounds)
+            guard video.size != nil else { return }
+            let picture = zoom.frame
             let place = tap.location(in: self)
             guard picture.contains(place) else { return }
             let now = CACurrentMediaTime()
