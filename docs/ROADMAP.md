@@ -4,20 +4,22 @@ What comes next. `PLAN.md` is the original plan with its phases; this file wins 
 
 ## Voice control
 
-Hold a key on the phone, talk, and the Mac does it.
+Hold a key on the phone, talk, and the Mac does it. This is optional: only voice needs Skyfall, and the rest of Sanjaya must
+keep working without it.
 
 1. **Try Skyfall.** Run [Skyfall](https://github.com/PycKamil/skyfall) on the Mac with typed requests first. Record its
    memory, its speed and how often it does the right thing.
 2. **Hold to talk, in English.** Built, being tried out. Apple's speech recognition on the phone; only the text goes to the
    Mac, which types it in Skyfall's own field.
 3. **Telugu and Hindi.** Built, being tried out, with Telegram's
-   [TinyASR](https://huggingface.co/TelegramMessenger/TinyASR) on the phone. "Open" and "close" with an app's name become
-   Skyfall's English words on the phone; everything else goes to its model as it was said.
+   [TinyASR](https://huggingface.co/TelegramMessenger/TinyASR) on the phone. Skyfall gets the words as they
+   were said, without "Hey Sanjaya".
    - Test real commands, and sentences that mix in English words and app names.
-   - Skyfall's model understands typed Telugu and Hindi, so nothing needs translating first (below). Write Skyfall's word
-     lists for both, for app names, web searches and risky words.
-4. **Approve from the phone** before anything risky runs on the Mac. Skyfall's own Confirm button takes only a click from
-   real hardware, so this needs our own version of it.
+   - Skyfall's model understands typed Telugu and Hindi, so nothing needs translating first (below). Offer Skyfall
+     word lists for both, for app names, opening and closing, and risky words.
+
+Not planned: approving risky steps from the phone. Skyfall's Confirm button takes only a click from real hardware, and our
+own version of Skyfall is too much work.
 
 Skyfall 0.4.1's model, 2026-12-31, on an M2 with 8 GB: the same 20 typed commands on one recorded Safari window, deciding
 only, nothing carried out. Asking first about the right thing counts as right.

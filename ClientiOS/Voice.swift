@@ -101,11 +101,11 @@ final class Voice {
         guard await AVAudioApplication.requestRecordPermission() else {
             return note("Turn on the microphone for Sanjaya in Settings", turn)
         }
-        let hints = hints + SpokenRequest.commonApps
+        let hints = hints + Self.commonApps
         #if TINYASR
         if language != .english {
             guard let said = try await listenWithPack(turn, microphone, language.rawValue, hints: hints) else { return }
-            return deliver(said, turn, hints: hints, send: send)
+            return deliver(said, turn, send: send)
         }
         #endif
         let locale = await DictationTranscriber.supportedLocale(equivalentTo: Self.english) ?? Locale(identifier: "en-US")
@@ -139,7 +139,7 @@ final class Voice {
         let end = try await analyzer.analyzeSequence(sound)
         if turn == self.turn { stage = .writing }
         if let end { try await analyzer.finalizeAndFinish(through: end) } else { await analyzer.cancelAndFinishNow() }
-        deliver(try await words.value, turn, hints: hints, send: send)
+        deliver(try await words.value, turn, send: send)
     }
 
     private func open(_ microphone: Microphone, _ format: AVAudioFormat, _ turn: Int) async throws -> AsyncStream<AnalyzerInput>? {
@@ -181,8 +181,8 @@ final class Voice {
     }
     #endif
 
-    private func deliver(_ words: String, _ turn: Int, hints: [String], send: (String) -> Void) {
-        let said = SpokenRequest.tidied(words.trimmingCharacters(in: .whitespacesAndNewlines), apps: hints)
+    private func deliver(_ words: String, _ turn: Int, send: (String) -> Void) {
+        let said = SpokenRequest.withoutGreeting(words.trimmingCharacters(in: .whitespacesAndNewlines))
         guard turn == self.turn else { return }
         guard !said.isEmpty else { return note("Hold the key while you talk", turn) }
         text = said
@@ -193,6 +193,12 @@ final class Voice {
             if !Task.isCancelled, stage == .sending { note("The Mac did not answer", turn) }
         }
     }
+
+    /// Names a recognizer should know before the app is open.
+    private static let commonApps = [
+        "Notes", "Safari", "Chrome", "Finder", "Mail", "Messages", "Calendar", "Reminders", "Photos", "Music", "Maps", "Terminal",
+        "Preview", "Calculator", "WhatsApp", "Slack",
+    ]
 
     private static var english: Locale {
         Locale.current.language.languageCode == .english ? .current : Locale(identifier: "en-US")
