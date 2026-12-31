@@ -63,6 +63,7 @@ The Mac app needs macOS 26, the phone app iOS 26. The fold layout needs iOS 27.1
 
 ## Docs
 
+- [Roadmap](docs/ROADMAP.md): what comes next
 - [Plan](docs/PLAN.md): the phases and when each is done
 - [Decisions](docs/DECISIONS.md): what was measured and chosen
 - [Privacy](docs/PRIVACY.md): what goes where, and what is stored
