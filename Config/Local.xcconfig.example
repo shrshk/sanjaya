@@ -1,3 +1,8 @@
 // Copy to Config/Local.xcconfig. A real identity keeps the Mac's Screen Recording permission across rebuilds.
 DEVELOPMENT_TEAM = YOURTEAMID
 CODE_SIGN_IDENTITY[sdk=macosx*] = Apple Development
+// Yours alone, for example with your own domain. The phone app cannot be signed with ours.
+SANJAYA_ID = com.example.sanjaya
+// So that Run in Xcode signs the phone app by itself.
+CODE_SIGN_STYLE[sdk=iphoneos*] = Automatic
+CODE_SIGN_IDENTITY[sdk=iphoneos*] = Apple Development

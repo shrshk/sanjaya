@@ -8,7 +8,8 @@ Mac keys light up when there is something to type into, and fade when you point.
 Sanjaya, in the Mahabharata, is given the sight to describe a far-off battlefield to a king who stays in his palace.
 He is also the king's charioteer, so the eye in the logo has a wheel in it. The gap between its lids is the fold.
 
-**Early work.** Pairing, live video, typing, pointer, clicks and scrolling work from an iPhone. The delay is being worked on.
+**0.1 is a preview for developers.** You build both apps yourself with Xcode. It has been used on one iPhone and one Mac so far, and
+nobody outside the project has reviewed its security yet. It gives full control of a Mac, so try it on one you can afford to.
 
 - **No accounts, servers or analytics.** The phone talks to the Mac directly, on the local network or over your own
   Tailscale network.
@@ -18,11 +19,12 @@ He is also the king's charioteer, so the eye in the logo has a wheel in it. The 
 ## Use
 
 1. On the Mac, with Xcode and XcodeGen installed, run `make setup`. There is no ready-made download yet.
-2. Click **Set Up**. A wizard leads through the two permissions, Accessibility and Screen Recording, and asks where you will
+2. Put the phone app on your iPhone, as in [The phone app](#the-phone-app).
+3. On the Mac, click **Set Up**. A wizard leads through the two permissions, Accessibility and Screen Recording, and asks where you will
    use Sanjaya:
    - **Home Wi-Fi only:** nothing else to install.
    - **Anywhere, with Tailscale:** the wizard helps you get [Tailscale](https://tailscale.com) on both devices.
-3. Scan the code at the end with the iPhone's Camera app, or with Sanjaya.
+4. Scan the code at the end with the iPhone's Camera app, or with Sanjaya.
 
 The phone asks for Face ID when you open Sanjaya. You can turn that off in the ⋯ menu.
 
@@ -72,8 +74,18 @@ make test
 make -j2 build
 ```
 
-No Apple account is needed to build. `Tools/install-phone.sh` signs the phone app and installs it. To keep the Mac's permissions across rebuilds, copy
-`Config/Local.xcconfig.example` to `Config/Local.xcconfig` and fill in your team.
+No Apple account is needed to build. To keep the Mac's permissions across rebuilds, copy `Config/Local.xcconfig.example` to
+`Config/Local.xcconfig` and fill in your team.
+
+### The phone app
+
+It needs an Apple account in Xcode. A free one works, but the app then stops opening after 7 days and has to be installed again.
+
+1. Copy `Config/Local.xcconfig.example` to `Config/Local.xcconfig`. Fill in your team and an identifier of your own.
+2. Run `bash Tools/get-voice.sh`, then `make gen`.
+3. Open `Sanjaya.xcodeproj`, choose the ClientiOS scheme and your iPhone, and press Run.
+
+`Tools/install-phone.sh` does the same from the command line. The top of the script says what it needs.
 
 The Mac app needs macOS 26, the phone app iOS 26. The fold layout needs iOS 27.1.
 

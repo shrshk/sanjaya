@@ -4,8 +4,9 @@ HOST_APP = build/host/Build/Products/$(CONFIG)/Sanjaya Host.app
 
 .PHONY: gen build build-host build-client install-host setup test codec-spike
 
+# The two folders are for optional languages. Xcode wants them to be there, and empty is fine.
 gen:
-	mkdir -p build
+	mkdir -p build/translate/Translate build/voice/VoicePacks
 	xcodegen generate --quiet
 
 # `make -j2 build` builds both apps at the same time. Each has its own build folder.
