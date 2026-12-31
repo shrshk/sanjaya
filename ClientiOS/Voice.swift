@@ -1,14 +1,38 @@
 import AVFoundation
 import Observation
+import SanjayaInput
 import SanjayaProtocol
 import Speech
 import UIKit
 
-/// Hold to talk. This device writes down what is said, with Apple's on-device recognition; only the text leaves it.
+/// Hold to talk. This device writes down what is said, with Apple's recognition for English and TinyASR for Hindi and Telugu.
+/// Only the text leaves it.
 /// The microphone is on while the key is held and never otherwise.
 @MainActor @Observable
 final class Voice {
     enum Stage: Equatable { case off, preparing, listening, writing, sending, note(String) }
+
+    enum Language: String, CaseIterable {
+        case english = "en", hindi = "hi", telugu = "te"
+
+        var name: String {
+            switch self {
+            case .english: "English"
+            case .hindi: "हिन्दी"
+            case .telugu: "తెలుగు"
+            }
+        }
+    }
+
+    var language = Language(rawValue: UserDefaults.standard.string(forKey: "voiceLanguage") ?? "") ?? .english {
+        didSet { UserDefaults.standard.set(language.rawValue, forKey: "voiceLanguage") }
+    }
+    #if TINYASR
+    static let languages = Language.allCases
+    @ObservationIgnored private let pack = VoicePack(folder: Bundle.main.bundleURL.appending(path: "VoicePacks"))
+    #else
+    static let languages = [Language.english]
+    #endif
 
     private(set) var stage = Stage.off
     private(set) var text = ""
@@ -77,6 +101,13 @@ final class Voice {
         guard await AVAudioApplication.requestRecordPermission() else {
             return note("Turn on the microphone for Sanjaya in Settings", turn)
         }
+        let hints = hints + SpokenRequest.commonApps
+        #if TINYASR
+        if language != .english {
+            guard let said = try await listenWithPack(turn, microphone, language.rawValue, hints: hints) else { return }
+            return deliver(said, turn, hints: hints, send: send)
+        }
+        #endif
         let locale = await DictationTranscriber.supportedLocale(equivalentTo: Self.english) ?? Locale(identifier: "en-US")
         let transcriber = DictationTranscriber(locale: locale, preset: .progressiveShortDictation)
         if let missing = try await AssetInventory.assetInstallationRequest(supporting: [transcriber]) {
@@ -94,14 +125,7 @@ final class Voice {
         guard let format = await SpeechAnalyzer.bestAvailableAudioFormat(compatibleWith: [transcriber]) else {
             return note("Could not listen. Try again.", turn)
         }
-        let sound = try await microphone.start(format)
-        guard turn == self.turn else { return await microphone.stop() }
-        if isHeld {
-            stage = .listening
-            UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-        } else {
-            await microphone.stop()
-        }
+        guard let sound = try await open(microphone, format, turn) else { return }
         let words = Task {
             var sure = ""
             for try await result in transcriber.results {
@@ -115,7 +139,50 @@ final class Voice {
         let end = try await analyzer.analyzeSequence(sound)
         if turn == self.turn { stage = .writing }
         if let end { try await analyzer.finalizeAndFinish(through: end) } else { await analyzer.cancelAndFinishNow() }
-        let said = try await words.value.trimmingCharacters(in: .whitespacesAndNewlines)
+        deliver(try await words.value, turn, hints: hints, send: send)
+    }
+
+    private func open(_ microphone: Microphone, _ format: AVAudioFormat, _ turn: Int) async throws -> AsyncStream<AnalyzerInput>? {
+        let sound = try await microphone.start(format)
+        guard turn == self.turn else {
+            await microphone.stop()
+            return nil
+        }
+        if isHeld {
+            stage = .listening
+            UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+        } else {
+            await microphone.stop()
+        }
+        return sound
+    }
+
+    #if TINYASR
+    private func listenWithPack(_ turn: Int, _ microphone: Microphone, _ language: String, hints: [String]) async throws -> String? {
+        guard turn == self.turn else { return nil }
+        guard isHeld else {
+            note("Ready. Hold and talk.", turn)
+            return nil
+        }
+        guard let format = AVAudioFormat(
+            commonFormat: .pcmFormatFloat32, sampleRate: VoicePack.sampleRate, channels: 1, interleaved: false)
+        else { return nil }
+        let loading = Task { [pack] in try await pack.load(language) }
+        guard let sound = try await open(microphone, format, turn) else { return nil }
+        var samples: [Float] = []
+        // Goes on until the microphone is off.
+        for await piece in sound {
+            guard let data = piece.buffer.floatChannelData else { continue }
+            samples += UnsafeBufferPointer(start: data[0], count: Int(piece.buffer.frameLength))
+        }
+        if turn == self.turn { stage = .writing }
+        try await loading.value
+        return try await pack.text(of: samples, in: language, hints: hints)
+    }
+    #endif
+
+    private func deliver(_ words: String, _ turn: Int, hints: [String], send: (String) -> Void) {
+        let said = SpokenRequest.tidied(words.trimmingCharacters(in: .whitespacesAndNewlines), apps: hints)
         guard turn == self.turn else { return }
         guard !said.isEmpty else { return note("Hold the key while you talk", turn) }
         text = said

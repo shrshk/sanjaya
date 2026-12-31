@@ -53,7 +53,8 @@ one of its own smaller sizes. The size and the windows on the desktop in view go
 
 ## Build
 
-You need Xcode 27.1 or later and [XcodeGen](https://github.com/yonaskolb/XcodeGen) (`brew install xcodegen`).
+You need Xcode 27.1 or later and [XcodeGen](https://github.com/yonaskolb/XcodeGen) (`brew install xcodegen`). The phone app also needs
+[Rust](https://rustup.rs), for the Hindi and Telugu voice packs.
 
 ```sh
 make test
@@ -74,4 +75,5 @@ The Mac app needs macOS 26, the phone app iOS 26. The fold layout needs iOS 27.1
 - [Security](docs/SECURITY.md): what protects the Mac, and what does not
 - [Protocol](docs/PROTOCOL.md): the wire format
 
-MIT licensed.
+MIT licensed. The phone app includes [TinyASR](https://github.com/dkaraush/tinyasr) (Apache 2.0) for Hindi and Telugu, and
+[Silero VAD](https://github.com/snakers4/silero-vad) (MIT).

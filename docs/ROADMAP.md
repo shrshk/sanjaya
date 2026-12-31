@@ -10,12 +10,12 @@ Hold a key on the phone, talk, and the Mac does it.
    memory, its speed and how often it does the right thing.
 2. **Hold to talk, in English.** Built, being tried out. Apple's speech recognition on the phone; only the text goes to the
    Mac, which types it in Skyfall's own field.
-3. **Telugu and Hindi.** Try Telegram's [TinyASR](https://huggingface.co/TelegramMessenger/TinyASR) on the phone, next to
-   Apple's own recognition, with the same recorded sentences.
+3. **Telugu and Hindi.** Built, being tried out, with Telegram's
+   [TinyASR](https://huggingface.co/TelegramMessenger/TinyASR) on the phone. "Open" and "close" with an app's name become
+   Skyfall's English words on the phone; everything else goes to its model as it was said.
    - Test real commands, and sentences that mix in English words and app names.
    - Skyfall's model understands typed Telugu and Hindi, so nothing needs translating first (below). Write Skyfall's word
      lists for both, for app names, web searches and risky words.
-   - TinyASR would be the first third-party code in the app (Apache 2.0). It goes in only if it clearly wins.
 4. **Approve from the phone** before anything risky runs on the Mac. Skyfall's own Confirm button takes only a click from
    real hardware, so this needs our own version of it.
 

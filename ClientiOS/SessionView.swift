@@ -104,6 +104,12 @@ private struct SessionBar: View {
                     Text("Larger").tag(TextSize.larger)
                 }
                 .pickerStyle(.menu)
+                if Voice.languages.count > 1 {
+                    Picker("Voice", systemImage: "mic", selection: Bindable(model.voice).language) {
+                        ForEach(Voice.languages, id: \.self) { Text($0.name) }
+                    }
+                    .pickerStyle(.menu)
+                }
                 Toggle("Ask for Face ID", systemImage: "faceid", isOn: $lock.isOn)
                 Toggle("Show delay", systemImage: "speedometer", isOn: $showsNumbers)
                 Button("Disconnect", systemImage: "xmark") { model.close() }

@@ -2,6 +2,15 @@
 
 Newest first within a phase. The plan is `PLAN.md`; this file wins where they differ.
 
+## Hindi and Telugu, 2026-12-31
+
+- **TinyASR writes them down on the phone.** It is the first third-party code in the app: Apache 2.0, no dependencies of its
+  own, pinned to one commit by `Tools/get-voice.sh`. The packs come with the app, so the phone downloads nothing.
+- **It needs 0.3 s of silence around the words and the app names as hints.** Without them it missed one of eight spoken
+  samples and wrote "North's" for "Notes". The samples were macOS voices, not people.
+- **`SpokenRequest` puts simple requests in Skyfall's words.** Skyfall does "close Notes" by rule, but "Hey Sanjaya, close
+  Notes" and "notes close karo" went to its model, which picked something to click instead.
+
 ## The Mac app crashed in a long session, 2026-12-31
 
 - **A closure kept bare in `OSAllocatedUnfairLock` gets one more wrapper each time it is read.** The one called for every

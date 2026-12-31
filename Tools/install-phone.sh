@@ -25,6 +25,7 @@ new=()
 to="id=$PHONE"
 [ "${1:-}" = "--build-only" ] && to="generic/platform=iOS"
 log=$(mktemp -t sanjaya-phone)
+bash Tools/get-voice.sh
 make gen
 echo "Building…"
 if ! xcodebuild -project Sanjaya.xcodeproj -scheme ClientiOS -configuration Debug -derivedDataPath build/phone -quiet \

@@ -15,6 +15,11 @@ struct VoiceKey: View {
             .scaleEffect(drag == nil ? 1 : 1.25)
             .animation(.spring(duration: 0.25, bounce: 0.4), value: drag == nil)
             .frame(width: 40, height: 40)
+            .overlay(alignment: .bottomTrailing) {
+                if model.voice.language != .english {
+                    Text(model.voice.language.name.prefix(1)).font(.system(size: 11, weight: .bold)).foregroundStyle(.indigo)
+                }
+            }
             .contentShape(.rect)
             .gesture(DragGesture(minimumDistance: 0).updating($drag) { value, drag, _ in drag = value.translation })
             .onChange(of: drag) { old, new in

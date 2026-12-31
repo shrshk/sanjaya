@@ -42,9 +42,18 @@ targets:
   ClientiOS:
     type: application
     platform: iOS
-    sources: [ClientiOS]
+    sources:
+      - ClientiOS
+      # From Tools/get-voice.sh. Only for a real device.
+      - path: build/voice/VoicePacks
+        type: folder
+        buildPhase: resources
+        optional: true
     settings:
       base:
+        "SWIFT_ACTIVE_COMPILATION_CONDITIONS[sdk=iphoneos*]": $(inherited) TINYASR
+        "SWIFT_INCLUDE_PATHS[sdk=iphoneos*]": $(SRCROOT)/build/voice/include
+        "OTHER_LDFLAGS[sdk=iphoneos*]": $(inherited) $(SRCROOT)/build/voice/lib/libtinyasr.a
         PRODUCT_NAME: Sanjaya
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         PRODUCT_BUNDLE_IDENTIFIER: com.shrshk.sanjaya

@@ -27,7 +27,7 @@ Mac's screen for up to a minute, so check that nobody is using it.
 - Check the SDK headers or Apple's current docs before using ScreenCaptureKit, VideoToolbox, Network.framework or a fold
   API. Do not rely on memory for signatures or availability.
 - Never log keystrokes, typed text or the Mac password, at any level.
-- No third-party dependencies without asking.
+- No third-party dependencies without asking. TinyASR on the phone is the only one so far.
 - Private APIs only behind `SANJAYA_PRIVATE_API`. No analytics, no crash SDKs, no network calls except to the paired device.
 - Names, icons and layout are our own, not copies of taco's.
 - Test everything in `SanjayaKit` that runs without hardware.
