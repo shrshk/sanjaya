@@ -33,6 +33,7 @@ fi
 mkdir -p Translate
 for file in config.json source_vocabulary.json target_vocabulary.json; do curl -fsSL -o "Translate/$file" "$address/$file"; done
 curl -fsSL -o Translate/pieces.model "$address/vocab/model.SRC"
+(cd Translate && shasum -a 256 -c "$tool/downloads.sha256" >/dev/null) || { echo "A download is not what it should be"; exit 1; }
 curl -fsSL -o Translate/IndicTrans2-LICENSE.txt https://raw.githubusercontent.com/AI4Bharat/IndicTrans2/main/LICENSE
 cp sources/CTranslate2/LICENSE Translate/CTranslate2-LICENSE.txt
 cp sources/sentencepiece/LICENSE Translate/sentencepiece-LICENSE.txt

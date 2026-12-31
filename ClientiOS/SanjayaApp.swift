@@ -19,7 +19,7 @@ struct SanjayaApp: App {
             .background {
                 // Apart from the other alert, because one view shows only one.
                 Color.clear.alert(
-                    "Pair with \(model.offered?.name ?? "this Mac")?", isPresented: Binding { model.offered != nil } set: { if !$0 { model.offered = nil } },
+                    "Pair with \(model.offered?.name ?? "this Mac")?", isPresented: Binding { model.offered != nil && !lock.isLocked } set: { if !$0 { model.offered = nil } },
                     presenting: model.offered
                 ) { offer in
                     Button("Pair") { _ = model.pair(offer.text) }

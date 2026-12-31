@@ -21,6 +21,8 @@ Sanjaya gives a phone full control of a Mac. This page says what protects that, 
 - **The phone asks for Face ID or its passcode** when Sanjaya opens, and again after a minute in the background. This is on
   unless the user turns it off. The Mac's screen is covered in the app switcher.
 - **With nothing paired, the Mac does not listen.** The port opens only for paired devices or while the pairing window is open.
+- **Removing or disconnecting a phone works at once**, also when the phone does not answer: nothing it sends counts any more, and
+  the connection ends within a second.
 - **It is visible.** The menu bar icon changes while a phone is connected, and the menu can disconnect or remove it.
 
 ## What does not
@@ -32,5 +34,9 @@ Sanjaya gives a phone full control of a Mac. This page says what protects that, 
   network the Mac is on, Tailscale included, and only the key check protects it. Choosing Home Wi-Fi only keeps the Tailscale
   address from the phone. It does not close the port there.
 - **Traffic size and timing can be seen**, as with any encrypted stream.
-- **Software running as the same user on the Mac** can read what Sanjaya can. That is outside what it can defend against.
+- **Software running as the same user on the Mac** can add a device to the list of paired ones, because that list is an ordinary
+  settings file. With it, such software could get the screen and the keyboard without asking macOS for permission. A
+  protected list needs an app signed with a paid Apple Developer account, and comes with that.
+- **A debug build** can be taken over by any program of the same user. Use `make setup`, which builds without that.
+- **Someone on the same network can keep the port busy**, so that the phone cannot connect. They get no further.
 - **No outside review** has been done.

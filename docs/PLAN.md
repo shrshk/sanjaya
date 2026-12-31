@@ -1,6 +1,6 @@
 # Foldable Mac remote: Claude Code handoff plan
 
-2026-12-29 · Shirish Veerabattini
+2026-12-29
 
 ## Goal and scope
 

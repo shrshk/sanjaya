@@ -54,8 +54,11 @@ public final class Link: @unchecked Sendable {
         })
     }
 
-    /// Says why, then closes.
-    public func close(_ reason: ByeReason) {
+    /// Says why, then closes. From here on nothing the other side sends counts. A device that does not read would keep the goodbye
+    /// waiting for ever, so the end comes after a second in any case. Call it on the connection's queue.
+    func close(_ reason: ByeReason) {
+        onMessage = nil
+        queue.asyncAfter(deadline: .now() + 1) { self.end(.bye(reason)) }
         connection.send(content: Message.bye(reason).encoded(), completion: .contentProcessed { [weak self, queue] _ in
             queue.async { [weak self] in self?.end(.bye(reason)) }
         })
