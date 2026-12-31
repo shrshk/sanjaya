@@ -31,7 +31,7 @@ final class HostSession {
     @ObservationIgnored private let sizer = TextSizer()
     @ObservationIgnored private let requests = SkyfallRequests()
     private let gate = OSAllocatedUnfairLock<FrameGate?>(initialState: nil)
-    private let more = OSAllocatedUnfairLock<(@Sendable () -> Void)?>(initialState: nil)
+    private let more = SharedCallback()
     @ObservationIgnored private let log = Logger(subsystem: "com.shrshk.sanjaya", category: "session")
     private static let devicesKey = "pairedDevices"
 
@@ -105,7 +105,7 @@ final class HostSession {
             case .keyframeRequest: Task { @MainActor in self.stream.requestKeyframe() }
             case .frameArrived(let number):
                 gate.withLock { $0 }?.arrived(number, now: DispatchTime.now().uptimeNanoseconds)
-                more.withLock { $0 }?()
+                more()
             case .pictureSpace(let width, let height):
                 Task { @MainActor in self.fit(width: Int(width), height: Int(height)) }
             case .bringForward(let app): Task { @MainActor in AppWatcher.bringForward(app) }
@@ -146,7 +146,7 @@ final class HostSession {
         // Straight from the connection to the capture queue, because every hop is delay.
         let stream = stream
         let more = more
-        stream.onOutput = { ready in more.withLock { $0 = ready } }
+        stream.onOutput = { ready in more.set(ready) }
         stream.start(gate: video.gate) { video.send($0) }
     }
 

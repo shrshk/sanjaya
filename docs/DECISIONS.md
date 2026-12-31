@@ -2,6 +2,12 @@
 
 Newest first within a phase. The plan is `PLAN.md`; this file wins where they differ.
 
+## The Mac app crashed in a long session, 2026-12-31
+
+- **A closure kept bare in `OSAllocatedUnfairLock` gets one more wrapper each time it is read.** The one called for every
+  answer from the phone overflowed the stack after 24 minutes. `SharedCallback` keeps it in a struct, and its test makes
+  200,000 calls.
+
 ## Keyboard on a narrow screen, 2026-12-31
 
 - **Under 560 points wide it is a phone's keyboard,** not a shrunken Mac one: letters are 45 points wide instead of 30 on a
