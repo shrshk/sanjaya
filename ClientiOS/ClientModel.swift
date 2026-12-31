@@ -26,6 +26,11 @@ final class ClientModel {
     private(set) var hasVoice = false
     /// Whether the lower half shows its keys or is a bare trackpad.
     private(set) var showsKeys = false
+    /// Whether the trackpad stays when there are no keys. Folded like a laptop it is always there.
+    private var keepsPad = UserDefaults.standard.object(forKey: "keepsPad") as? Bool ?? true {
+        didSet { UserDefaults.standard.set(keepsPad, forKey: "keepsPad") }
+    }
+    var showsPad: Bool { keepsPad || showsKeys }
     /// How large the Mac shows everything while this device is connected.
     var textSize = TextSize(rawValue: UInt8(clamping: UserDefaults.standard.integer(forKey: ClientModel.textSizeKey))) ?? .normal {
         didSet {
@@ -174,8 +179,17 @@ final class ClientModel {
         showsKeys.toggle()
     }
 
+    func togglePad() {
+        keysSoon?.cancel()
+        keepsPad = !showsPad
+        showsKeys = false
+    }
+
     func isPointing() {
-        if showsKeys { showsKeys = false }
+        guard showsKeys else { return }
+        // The pad must not go from under the finger that points.
+        if !keepsPad { keepsPad = true }
+        showsKeys = false
     }
 
     /// The click that led here may be the first of two, and the second must not land on a key.

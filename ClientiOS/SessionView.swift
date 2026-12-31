@@ -9,17 +9,22 @@ struct SessionView: View {
     let lock: AppLock
     let mac: SavedMac
     @AppStorage("showsNumbers") private var showsNumbers = true
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         GeometryReader { space in
             if #available(iOS 27.1, *), space.isFoldedLikeALaptop {
-                ArrangementView { picture } secondary: { controls }
-                    .arrangementViewStyle(.split.axes(.vertical))
-            } else {
-                VStack(spacing: 0) {
-                    picture.frame(height: SessionLayout.pictureHeight(in: space.size))
-                    controls
+                ArrangementView {
+                    picture()
+                } secondary: {
+                    VStack(spacing: 0) {
+                        SessionBar(model: model, lock: lock, showsNumbers: $showsNumbers, canHidePad: false)
+                        ControlSurface(model: model, isOn: model.state == .connected, showsKeys: model.showsKeys)
+                    }
                 }
+                .arrangementViewStyle(.split.axes(.vertical))
+            } else {
+                large(in: space.size)
             }
         }
         .background(.black)
@@ -29,8 +34,28 @@ struct SessionView: View {
         .preferredColorScheme(.dark)
     }
 
-    private var picture: some View {
-        ScreenPicture(model: model)
+    /// The picture as large as it gets. The pad slides in and out below the bar, and stays in place unseen, so that it
+    /// opens at once.
+    private func large(in space: CGSize) -> some View {
+        let height = SessionLayout.padHeight(in: space), isOpen = model.showsPad
+        return ZStack(alignment: .bottom) {
+            picture(covered: isOpen ? height : 0).padding(.bottom, SessionLayout.bar)
+            VStack(spacing: 0) {
+                SessionBar(model: model, lock: lock, showsNumbers: $showsNumbers, canHidePad: true)
+                ControlSurface(model: model, isOn: model.state == .connected && isOpen, showsKeys: model.showsKeys)
+                    .frame(height: height)
+                    .accessibilityHidden(!isOpen)
+            }
+            .background(.black)
+            .offset(y: isOpen ? 0 : height)
+            .animation(reduceMotion ? nil : .snappy(duration: 0.25), value: isOpen)
+        }
+        .frame(width: space.width, height: space.height)
+        .clipped()
+    }
+
+    private func picture(covered: CGFloat = 0) -> some View {
+        ScreenPicture(model: model, covered: covered)
             .overlay {
                 if model.state != .connected {
                     VStack(spacing: 12) {
@@ -39,21 +64,14 @@ struct SessionView: View {
                         if model.isStuck { StuckHelp { model.close() } }
                     }
                     .padding(24).background(.regularMaterial, in: .rect(cornerRadius: 16))
+                    .padding(.bottom, covered)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .overlay(alignment: .bottomTrailing) {
-                if showsNumbers, model.state == .connected, !model.isDemo { SessionNumbers(model: model) }
+                if showsNumbers, model.state == .connected, !model.isDemo { SessionNumbers(model: model).padding(.bottom, covered) }
             }
-            .overlay(alignment: .bottom) { VoiceBanner(voice: model.voice) }
-    }
-
-    private var controls: some View {
-        VStack(spacing: 0) {
-            SessionBar(model: model, lock: lock, showsNumbers: $showsNumbers)
-            ControlSurface(model: model, isOn: model.state == .connected, showsKeys: model.showsKeys)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .overlay(alignment: .bottom) { VoiceBanner(voice: model.voice).padding(.bottom, covered) }
     }
 }
 
@@ -89,6 +107,7 @@ private struct SessionBar: View {
     @Bindable var model: ClientModel
     @Bindable var lock: AppLock
     @Binding var showsNumbers: Bool
+    let canHidePad: Bool
 
     var body: some View {
         HStack(spacing: 10) {
@@ -134,11 +153,21 @@ private struct SessionBar: View {
                     .frame(width: 44, height: 40)
                     .contentShape(.rect)
             }
+            if canHidePad {
+                Button { model.togglePad() } label: {
+                    Label(
+                        model.showsPad ? "Hide trackpad" : "Show trackpad",
+                        systemImage: model.showsPad ? "chevron.down" : "rectangle.bottomthird.inset.filled")
+                        .font(.title3)
+                        .frame(width: 44, height: 40)
+                        .contentShape(.rect)
+                }
+            }
         }
         .labelStyle(.iconOnly)
         .tint(.primary)
         .padding(.horizontal, 8)
-        .frame(height: 42)
+        .frame(height: SessionLayout.bar)
     }
 }
 
@@ -220,19 +249,34 @@ private struct SessionNumbers: View {
     }
 }
 
-/// The picture. A tap on it clicks there, and two fingers zoom and move it.
+/// The picture. A tap on it clicks there. Two fingers zoom it and move it, or scroll the Mac when all of it shows.
 private struct ScreenPicture: UIViewRepresentable {
     let model: ClientModel
+    /// How much of the lower part is behind the pad.
+    let covered: CGFloat
 
     func makeUIView(context: Context) -> PictureView { PictureView(model) }
-    func updateUIView(_ view: PictureView, context: Context) {}
+    func updateUIView(_ view: PictureView, context: Context) { view.covered = covered }
 
     final class PictureView: UIView, UIGestureRecognizerDelegate {
         private var zoom = PictureZoom()
         private let model: ClientModel
         private var video: VideoSink { model.video }
         private var settled: Task<Void, Never>?
-        private var lastTap = (time: 0.0, place: CGPoint.zero, count: UInt8(0))
+        private var isScrolling = false
+        private var mayCoast = false
+        /// The same as on the trackpad.
+        private static let scrollGain: CGFloat = 1.6
+        var covered: CGFloat = 0 {
+            didSet {
+                guard covered != oldValue else { return }
+                let before = zoom.frame
+                place()
+                if let spot = model.pointer.spot { change { $0.reveal(spot) } }
+                slide(from: before)
+            }
+        }
+        private var lastTap = (time: 0.0, place: CGPoint.zero, spot: CGPoint.zero, count: UInt8(0))
 
         init(_ model: ClientModel) {
             self.model = model
@@ -255,6 +299,7 @@ private struct ScreenPicture: UIViewRepresentable {
             let pinch = UIPinchGestureRecognizer(target: self, action: #selector(pinched))
             let pan = UIPanGestureRecognizer(target: self, action: #selector(panned))
             pan.minimumNumberOfTouches = 2
+            pan.maximumNumberOfTouches = 2
             for gesture in [pinch, pan] {
                 gesture.delegate = self
                 addGestureRecognizer(gesture)
@@ -286,8 +331,24 @@ private struct ScreenPicture: UIViewRepresentable {
                 model.pointer.picture = .zero
                 return
             }
-            zoom.fit(AVMakeRect(aspectRatio: size, insideRect: bounds), in: bounds)
+            var seen = bounds
+            seen.size.height = max(seen.height - covered, 1)
+            zoom.fit(AVMakeRect(aspectRatio: size, insideRect: bounds), in: seen)
             show()
+        }
+
+        /// The picture and the pointer go along with the pad instead of jumping.
+        private func slide(from old: CGRect) {
+            guard old.size == zoom.frame.size, old != zoom.frame, !UIAccessibility.isReduceMotionEnabled else { return }
+            for layer in [video.layer, model.pointer.layer] {
+                let move = CABasicAnimation(keyPath: "position")
+                move.isAdditive = true
+                move.fromValue = CGPoint(x: old.minX - zoom.frame.minX, y: old.minY - zoom.frame.minY)
+                move.toValue = CGPoint.zero
+                move.duration = 0.25
+                move.timingFunction = CAMediaTimingFunction(name: .easeOut)
+                layer.add(move, forKey: "slide")
+            }
         }
 
         private func change(_ change: (inout PictureZoom) -> Void) {
@@ -302,13 +363,47 @@ private struct ScreenPicture: UIViewRepresentable {
         }
 
         @objc private func pinched(_ pinch: UIPinchGestureRecognizer) {
+            if !zoom.isCut {
+                // Fingers that scroll never keep quite the same distance.
+                guard abs(log(pinch.scale)) > 0.12 else { return }
+                stopScrolling()
+            }
             change { $0.zoom(by: pinch.scale, at: pinch.location(in: self)) }
             pinch.scale = 1
         }
 
         @objc private func panned(_ pan: UIPanGestureRecognizer) {
-            change { $0.pan(by: pan.translation(in: self)) }
+            let way = pan.translation(in: self), speed = pan.velocity(in: self)
             pan.setTranslation(.zero, in: self)
+            if pan.state == .began, !zoom.isCut, let spot = spot(at: pan.location(in: self)) {
+                isScrolling = true
+                model.send(.pointerTo(x: Float(spot.x), y: Float(spot.y)))
+                model.send(.scroll(dx: 0, dy: 0, phase: .began))
+            }
+            guard isScrolling else { return change { $0.pan(by: way) } }
+            func send(_ by: CGPoint, _ phase: SanjayaProtocol.ScrollPhase) {
+                model.send(.scroll(dx: Float(by.x * Self.scrollGain), dy: Float(by.y * Self.scrollGain), phase: phase))
+            }
+            switch pan.state {
+            case .began, .changed: send(way, .changed)
+            case .ended:
+                send(speed, .ended)
+                (isScrolling, mayCoast) = (false, true)
+            default: stopScrolling()
+            }
+        }
+
+        private func stopScrolling() {
+            guard isScrolling || mayCoast else { return }
+            (isScrolling, mayCoast) = (false, false)
+            model.send(.scroll(dx: 0, dy: 0, phase: .cancelled))
+        }
+
+        /// From 0, 0 to 1, 1 on the picture.
+        private func spot(at place: CGPoint) -> CGPoint? {
+            let picture = zoom.frame
+            guard video.size != nil, picture.contains(place) else { return nil }
+            return CGPoint(x: (place.x - picture.minX) / picture.width, y: (place.y - picture.minY) / picture.height)
         }
 
         func gestureRecognizer(_ one: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {
@@ -316,17 +411,17 @@ private struct ScreenPicture: UIViewRepresentable {
         }
 
         @objc private func tapped(_ tap: UITapGestureRecognizer) {
-            guard video.size != nil else { return }
-            let picture = zoom.frame
             let place = tap.location(in: self)
-            guard picture.contains(place) else { return }
+            guard let new = spot(at: place) else { return }
+            stopScrolling()
             let now = CACurrentMediaTime()
             let isAgain = now - lastTap.time < 0.4 && hypot(place.x - lastTap.place.x, place.y - lastTap.place.y) < 20
             let count = isAgain ? min(lastTap.count + 1, 3) : 1
             // The second tap of a double click lands on the same spot as the first.
-            let spot = isAgain ? lastTap.place : place
-            lastTap = (now, spot, count)
-            model.send(.pointerTo(x: Float((spot.x - picture.minX) / picture.width), y: Float((spot.y - picture.minY) / picture.height)))
+            // Not the same place in the view: the picture may have moved with the first tap.
+            let spot = isAgain ? lastTap.spot : new
+            lastTap = (now, place, spot, count)
+            model.send(.pointerTo(x: Float(spot.x), y: Float(spot.y)))
             model.send(.button(.left, isDown: true, clicks: count))
             model.send(.button(.left, isDown: false, clicks: count))
         }

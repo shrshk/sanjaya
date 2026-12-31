@@ -308,7 +308,9 @@ Sources: [UIHingeInteraction](https://developer.apple.com/documentation/uikit/ui
 
 **Corrected 2026-12-31:** a split with only the vertical axis shows nothing but its first view when the screen is wider than
 high and not folded. Open flat and sideways, the bar, the trackpad and the keys were gone. The split arrangement is now
-used only while an active division region lies across the screen. Every other position gets a plain stack, `SessionLayout`.
+used only while an active division region lies across the screen. In every other position the picture has the whole screen
+and the pad slides over its lower part. The picture then keeps its size and follows the pointer, so the text stays large and the
+video stream does not start again whenever the pad opens. See `SessionLayout` and `PictureZoom`.
 
 ### Deployment targets: macOS 26, iOS 26
 
