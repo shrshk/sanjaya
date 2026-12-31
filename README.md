@@ -44,6 +44,9 @@ not tell macOS about their text fields. For those there is a button at the right
 The bar along the fold shows the Mac's open apps. Tap one to bring it forward. The grid button beside them
 opens the Mac's view of all apps.
 
+Hold the microphone key, say what you want and let go. With [Skyfall](https://github.com/PycKamil/skyfall) open on the Mac, it
+gets your words and does it. Slide away before letting go to throw them away. English only for now.
+
 **Text size** in the ⋯ menu makes everything on the Mac larger while the phone is connected, by switching the Mac's display to
 one of its own smaller sizes. The size and the windows on the desktop in view go back when the session ends.
 

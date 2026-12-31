@@ -63,6 +63,8 @@ targets:
         NSLocalNetworkUsageDescription: Sanjaya finds your Mac on your network and shows its screen here.
         NSBonjourServices: [_sanjaya._tcp]
         NSFaceIDUsageDescription: Sanjaya makes sure it is you before it shows your Mac.
+        NSMicrophoneUsageDescription: Sanjaya listens while you hold the microphone key, and turns it into text on this device.
+        NSSpeechRecognitionUsageDescription: Sanjaya turns what you say into text on this device.
         NSCameraUsageDescription: Sanjaya scans the pairing code on your Mac's screen.
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait

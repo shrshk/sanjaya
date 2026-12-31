@@ -35,6 +35,9 @@ public enum Message: Equatable, Sendable {
     case showAllApps
     /// Where the host can be reached the next time.
     case addresses([String])
+    /// Something the user asked for in words, for the assistant on the host.
+    case request(String)
+    case requestResult(RequestResult)
 }
 
 public enum Role: UInt8, Sendable { case host, client }
@@ -43,6 +46,8 @@ public enum KeyframeReason: UInt8, Sendable { case start, decodeError, reconnect
 public enum KeyState: UInt8, Sendable { case up, down, repeated }
 public enum MouseButton: UInt8, Sendable { case left, right, middle }
 public enum TextSize: UInt8, Sendable, CaseIterable { case normal, large, larger }
+/// What became of a request: the assistant has it, is not open, or did not take it.
+public enum RequestResult: UInt8, Sendable, CaseIterable { case taken, notRunning, refused }
 public enum ScrollPhase: UInt8, Sendable { case began, changed, ended, cancelled }
 
 public struct VideoConfig: Equatable, Sendable {
@@ -152,8 +157,8 @@ public struct Header: Equatable, Sendable {
 private enum Kind: UInt8 {
     case hello = 0x01, bye, ping, pong
     case videoConfig = 0x10, videoFrame, keyframeRequest, pictureSpace, frameArrived
-    case key = 0x20, pointerMove, button, scroll, text, pointerTo, bringForward, textSize, showAllApps
-    case cursorShape = 0x30, cursorPlace, textFocused, apps, appIcon, addresses
+    case key = 0x20, pointerMove, button, scroll, text, pointerTo, bringForward, textSize, showAllApps, request
+    case cursorShape = 0x30, cursorPlace, textFocused, apps, appIcon, addresses, requestResult
     case pair = 0x40, paired
 }
 
@@ -230,6 +235,12 @@ extension Message {
         case .text(let text):
             kind = .text
             w.data.append(Data(text.shortened(toBytes: Self.longestText).utf8))
+        case .request(let text):
+            kind = .request
+            w.data.append(Data(text.shortened(toBytes: Self.longestText).utf8))
+        case .requestResult(let result):
+            kind = .requestResult
+            w.integer(result.rawValue)
         case .pair(let code):
             kind = .pair
             w.data.append(code.prefix(64))
@@ -325,6 +336,10 @@ extension Message {
         case .text:
             guard payload.count <= Self.longestText else { throw WireError.tooLong }
             self = .text(try r.string(payload.count))
+        case .request:
+            guard payload.count <= Self.longestText else { throw WireError.tooLong }
+            self = .request(try r.string(payload.count))
+        case .requestResult: self = .requestResult(try r.value())
         case .pair: self = .pair(code: r.rest())
         case .paired: self = .paired
         case .pictureSpace: self = .pictureSpace(width: try r.integer(), height: try r.integer())

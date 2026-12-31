@@ -29,6 +29,7 @@ final class HostSession {
     @ObservationIgnored private var apps: AppWatcher?
     @ObservationIgnored private let focus = TextFocusWatcher()
     @ObservationIgnored private let sizer = TextSizer()
+    @ObservationIgnored private let requests = SkyfallRequests()
     private let gate = OSAllocatedUnfairLock<FrameGate?>(initialState: nil)
     private let more = OSAllocatedUnfairLock<(@Sendable () -> Void)?>(initialState: nil)
     @ObservationIgnored private let log = Logger(subsystem: "com.shrshk.sanjaya", category: "session")
@@ -75,6 +76,7 @@ final class HostSession {
         var events = HostServer.Events()
         let injector = injector
         let focus = focus
+        let requests = requests
         let gate = gate
         let more = more
         events.listening = { port in Task { @MainActor in self.port = port } }
@@ -108,6 +110,8 @@ final class HostSession {
                 Task { @MainActor in self.fit(width: Int(width), height: Int(height)) }
             case .bringForward(let app): Task { @MainActor in AppWatcher.bringForward(app) }
             case .showAllApps: Task { @MainActor in AppWatcher.showAll() }
+            case .request(let text):
+                requests.take(text) { result in Task { @MainActor in self.link?.send(.requestResult(result)) } }
             case .textSize(let size): Task { @MainActor in self.sizer.set(size) }
             default:
                 injector.take(message)

@@ -8,7 +8,8 @@ Hold a key on the phone, talk, and the Mac does it.
 
 1. **Try Skyfall.** Run [Skyfall](https://github.com/PycKamil/skyfall) on the Mac with typed requests first. Record its
    memory, its speed and how often it does the right thing.
-2. **Hold to talk, in English.** Apple's speech recognition on the phone; only the text goes to the Mac.
+2. **Hold to talk, in English.** Built, being tried out. Apple's speech recognition on the phone; only the text goes to the
+   Mac, which types it in Skyfall's own field.
 3. **Telugu and Hindi.** Try Telegram's [TinyASR](https://huggingface.co/TelegramMessenger/TinyASR) on the phone, next to
    Apple's own recognition, with the same recorded sentences.
    - Test real commands, and sentences that mix in English words and app names.

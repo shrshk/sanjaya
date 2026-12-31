@@ -33,6 +33,7 @@ final class HostDelegate: NSObject, NSApplicationDelegate {
         if CommandLine.arguments.contains("--setup-pictures") { return SetupPictures.run(host.session) }
         if CommandLine.arguments.contains("--text-size-check") { return TextSizeCheck.run() }
         if CommandLine.arguments.contains("--input-check") { return InputCheck.run() }
+        if CommandLine.arguments.contains("--request-check") { return RequestCheck.run() }
         #endif
         host.session.start()
         #if DEBUG

@@ -47,6 +47,7 @@ struct SessionView: View {
             .overlay(alignment: .bottomTrailing) {
                 if showsNumbers, model.state == .connected { SessionNumbers(model: model) }
             }
+            .overlay(alignment: .bottom) { VoiceBanner(voice: model.voice) }
     }
 
     private var controls: some View {
@@ -103,6 +104,7 @@ private struct SessionBar: View {
             }
             .buttonStyle(Springy()).disabled(model.state != .connected)
             AppRow(model: model)
+            VoiceKey(model: model).disabled(model.state != .connected)
             PasteButton(payloadType: String.self) { texts in
                 Task { @MainActor in texts.forEach(model.type) }
             }

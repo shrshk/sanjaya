@@ -103,6 +103,11 @@ final class InputInjector: @unchecked Sendable {
     }
 
     private func type(_ text: String) {
+        for event in Self.events(typing: text, source) { event.post(tap: .cghidEventTap) }
+    }
+
+    static func events(typing text: String, _ source: CGEventSource?) -> [CGEvent] {
+        var events: [CGEvent] = []
         // One event carries only a short string. Never cut inside a character.
         var chunk: [UInt16] = []
         func send() {
@@ -111,7 +116,7 @@ final class InputInjector: @unchecked Sendable {
                 guard let event = CGEvent(keyboardEventSource: source, virtualKey: 0, keyDown: isDown) else { continue }
                 event.flags = []
                 event.keyboardSetUnicodeString(stringLength: chunk.count, unicodeString: chunk)
-                event.post(tap: .cghidEventTap)
+                events.append(event)
             }
             chunk = []
         }
@@ -121,6 +126,7 @@ final class InputInjector: @unchecked Sendable {
             chunk += units
         }
         send()
+        return events
     }
 
     // MARK: Pointer

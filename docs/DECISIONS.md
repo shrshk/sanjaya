@@ -2,6 +2,13 @@
 
 Newest first within a phase. The plan is `PLAN.md`; this file wins where they differ.
 
+## Voice, 2026-12-31
+
+- **Skyfall gets requests through its text field.** It has no other way in for one. Sanjaya opens the field with Skyfall's
+  shortcut, posts the keys to Skyfall's process alone, and presses Return only when the field says exactly the request.
+- **Letting go sends it.** The words show while talking, and sliding away throws them away. Skyfall asks before risky steps.
+- **Speech becomes text on the phone** with `DictationTranscriber`, because it takes hints: the names of the open apps.
+
 ## Setup and privacy, 2026-12-30
 
 - **A wizard on the Mac, one thing at a time.** One click starts both of macOS's permission questions, and each step goes on by

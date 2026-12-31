@@ -38,12 +38,14 @@ final class ClientModel {
     var offered: PairingPayload?
     var problem: String?
 
+    let voice = Voice()
     @ObservationIgnored let video = VideoSink()
     @ObservationIgnored let pointer = Pointer()
     /// The picture zooms itself when the fingers are on the lower half.
     @ObservationIgnored var onZoom: ((CGFloat) -> Void)?
     /// A finger is on the lower half.
     @ObservationIgnored var isTouched = false { didSet { if isTouched { keysSoon?.cancel() } } }
+    @ObservationIgnored private var keysWait = ContinuousClock.now
     @ObservationIgnored private var keysSoon: Task<Void, Never>?
     @ObservationIgnored private var space: Message?
     @ObservationIgnored private var link: Link?
@@ -119,6 +121,16 @@ final class ClientModel {
         pointer.sending(message)
     }
 
+    /// While the key is held.
+    func talk() {
+        guard state == .connected else { return }
+        voice.press(hints: apps.map(\.name)) { [weak self] said in
+            // The Mac types it in a field there, which is no reason to show the keys here.
+            self?.keysWait = .now + .seconds(4)
+            self?.send(.request(said))
+        }
+    }
+
     // MARK: Keys or trackpad
 
     func toggleKeys() {
@@ -132,7 +144,7 @@ final class ClientModel {
 
     /// The click that led here may be the first of two, and the second must not land on a key.
     private func textFocused() {
-        guard !isTouched, !showsKeys else { return }
+        guard !isTouched, !showsKeys, .now >= keysWait else { return }
         keysSoon?.cancel()
         keysSoon = Task {
             try? await Task.sleep(for: .milliseconds(280))
@@ -146,6 +158,7 @@ final class ClientModel {
         case .cursorPlace(let place): pointer.take(place)
         case .textFocused: textFocused()
         case .addresses(let new): keep(new)
+        case .requestResult(let result): voice.answered(result)
         case .apps(let new):
             apps = new
             icons = icons.filter { icon in new.contains { $0.id == icon.key } }
@@ -186,6 +199,7 @@ final class ClientModel {
         attempt?.cancel()
         attempt = nil
         link = nil
+        voice.cancel()
         keysSoon?.cancel()
         UIApplication.shared.isIdleTimerDisabled = false
     }
@@ -206,7 +220,7 @@ final class ClientModel {
         }
         events.message = { message in
             switch message {
-            case .cursorShape, .cursorPlace, .textFocused, .apps, .appIcon, .addresses:
+            case .cursorShape, .cursorPlace, .textFocused, .apps, .appIcon, .addresses, .requestResult:
                 Task { @MainActor in if self.tries == number { self.take(message) } }
             default: video.take(message)
             }
@@ -239,6 +253,7 @@ final class ClientModel {
     private func ended(_ reason: LinkEnd) {
         let wasPairing = code != nil
         link = nil
+        voice.cancel()
         switch reason {
         case .bye(.ended) where wasPairing, .lost("refused") where wasPairing:
             close()

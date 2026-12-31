@@ -30,6 +30,8 @@ private let everyMessage: [Message] = [
     .textSize(.larger),
     .showAllApps,
     .addresses(["192.0.2.7", "100.64.0.1"]),
+    .request("open Notes, నోట్స్ తెరువు"),
+    .requestResult(.notRunning),
 ]
 
 private func decode(_ bytes: Data) throws -> Message? {
