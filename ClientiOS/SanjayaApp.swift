@@ -13,6 +13,9 @@ struct SanjayaApp: App {
                 if let mac = model.current { SessionView(model: model, lock: lock, mac: mac) } else { MacList(model: model, lock: lock) }
             }
             .onOpenURL { model.offer($0) }
+            #if DEBUG && TINYASR
+            .task { if VoiceCheck.isWanted { await VoiceCheck.run() } }
+            #endif
             .background {
                 // Apart from the other alert, because one view shows only one.
                 Color.clear.alert(

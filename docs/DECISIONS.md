@@ -27,6 +27,8 @@ Newest first within a phase. The plan is `PLAN.md`; this file wins where they di
   the published model from 847 to 214 MB; all 121 answers stayed the same.
 - **The full stop is taken off before translating.** Speech recognition adds one, and the model then wrote "Close the notes.p", which
   Skyfall did not understand.
+- **The microphone's sound travels as 16-bit numbers.** Apple's `AnalyzerInput` ends the app when it gets floating-point sound, which
+  happened on the phone at the first Hindi word. `SpeechSoundTests` goes through it.
 - **The person picks the language, with a tap on the microphone.** In the first try by voice, Hindi and Telugu were spoken while
   the phone listened in English: Skyfall got "Notes Close Karo". TinyASR's language detector is too unsure on such short commands
   that mix in English words: 21 of 24 English, 16 of 16 Hindi and 4 of 8 Telugu ones, spoken by macOS voices.

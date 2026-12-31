@@ -1,10 +1,10 @@
 #if TINYASR
 import Foundation
+import SanjayaInput
 import TinyASR
 
 /// Writes down Hindi and Telugu on this device, with Telegram's TinyASR. Keeps the pack of one language in memory.
 actor VoicePack {
-    static let sampleRate = 16_000.0
     private let folder: URL
     private var models: OpaquePointer?
     private var language = ""
@@ -35,7 +35,7 @@ actor VoicePack {
         defer { tinyasr_file_free(file) }
         tinyasr_file_set_context(file, hints.joined(separator: " "), nil, nil, 0)
         // Without a little silence around it, it can miss a short command altogether.
-        let silence = [Float](repeating: 0, count: Int(Self.sampleRate * 0.3))
+        let silence = [Float](repeating: 0, count: Int(SpeechSound.sampleRate * 0.3))
         for part in [silence, samples, silence] { tinyasr_file_push(file, part, part.count) }
         tinyasr_file_finish(file)
         var words: [String] = []

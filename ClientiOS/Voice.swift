@@ -84,6 +84,7 @@ final class Voice {
     /// `hints` are words that are likely to be said, such as the names of the Mac's apps.
     func press(hints: [String], send: @escaping (String) -> Void) {
         guard !isHeld else { return }
+        let last = microphone
         cancel()
         isHeld = true
         text = ""
@@ -94,6 +95,8 @@ final class Voice {
         self.microphone = microphone
         Task {
             do {
+                // Closing turns the sound off for the whole app, so it must not overlap with opening.
+                await last.stop()
                 try await listen(turn, microphone, hints: hints, send: send)
             } catch {
                 await microphone.stop()
@@ -208,17 +211,11 @@ final class Voice {
             note("Ready. Hold and talk.", turn)
             return nil
         }
-        guard let format = AVAudioFormat(
-            commonFormat: .pcmFormatFloat32, sampleRate: VoicePack.sampleRate, channels: 1, interleaved: false)
-        else { return nil }
         let loading = Task { [pack] in try await pack.load(language) }
-        guard let sound = try await open(microphone, format, turn) else { return nil }
+        guard let sound = try await open(microphone, SpeechSound.format, turn) else { return nil }
         var samples: [Float] = []
         // Goes on until the microphone is off.
-        for await piece in sound {
-            guard let data = piece.buffer.floatChannelData else { continue }
-            samples += UnsafeBufferPointer(start: data[0], count: Int(piece.buffer.frameLength))
-        }
+        for await piece in sound { samples += SpeechSound.samples(of: piece.buffer) }
         if turn == self.turn { stage = .writing }
         try await loading.value
         return try await pack.text(of: samples, in: language, hints: hints)
@@ -300,7 +297,7 @@ private actor Microphone {
 }
 
 /// Only used on the audio thread once it is made.
-private final class Converter: @unchecked Sendable {
+final class Converter: @unchecked Sendable {
     private let converter: AVAudioConverter
     private let format: AVAudioFormat
 
