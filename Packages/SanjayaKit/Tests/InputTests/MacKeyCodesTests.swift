@@ -3,7 +3,9 @@ import Carbon.HIToolbox
 import Testing
 
 @Test func everyKeyOnTheKeyboardHasItsOwnMacKey() {
-    let usages = KeyboardLayout(size: .init(width: 1, height: 1)).keys.compactMap(\.key.usage)
+    let usages = Set([(750, false), (400, false), (400, true)].flatMap { width, isFlipped in
+        KeyboardLayout(size: .init(width: width, height: 300), isFlipped: isFlipped).keys.compactMap(\.key.usage)
+    })
     let codes = usages.compactMap(MacKeyCodes.code)
     #expect(codes.count == usages.count)
     #expect(Set(codes).count == codes.count)

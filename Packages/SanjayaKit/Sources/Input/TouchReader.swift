@@ -22,10 +22,15 @@ public struct TouchReader {
         case grab
         /// The picture gets this many times as large. The Mac has no part in it.
         case zoom(CGFloat)
+        /// The keyboard shows its other page.
+        case flip
     }
 
     /// How far a finger may wander and still be tapping.
     static let slop: CGFloat = 8
+    /// The same on a key. Thumbs roll more than fingers do, and a lost letter is worse than a pointer that starts late.
+    public var keySlop = TouchReader.slop
+    public static let thumbSlop: CGFloat = 18
     static let hold = 0.4
     static let repeatEvery = 0.045
     /// Two fingers this close, down this near in time, belong together. Fast typing with two thumbs is further apart.
@@ -45,6 +50,8 @@ public struct TouchReader {
         case pointer, scrolling, pinching, swiping, dragging, repeating, mouse(MouseButton), modifier(wasLatched: Bool)
         /// Lifted, waiting to see whether its partner makes it a two-finger tap.
         case lifted
+        /// Did what it came for when it landed.
+        case done
     }
 
     private struct Touch {
@@ -77,7 +84,7 @@ public struct TouchReader {
     public init() {}
 
     /// Keys to draw as pressed.
-    public var pressed: Set<Key> { Set(touches.values.filter { ![.pointer, .scrolling, .pinching, .swiping].contains($0.part) }.compactMap(\.key)) }
+    public var pressed: Set<Key> { Set(touches.values.filter { ![.pointer, .scrolling, .pinching, .swiping, .done].contains($0.part) }.compactMap(\.key)) }
     public var heldModifiers: Set<UInt16> { modifiersDown }
     /// Whether `advance` has anything to do.
     public var needsTime: Bool { touches.values.contains { [.undecided, .repeating].contains($0.part) } }
@@ -98,6 +105,9 @@ public struct TouchReader {
             let button = key?.action == .click ? MouseButton.left : .right
             touch.part = .mouse(button)
             output = [.send(.button(button, isDown: true, clicks: countClick(button, time))), .tick]
+        } else if key?.action == .flip {
+            touch.part = .done
+            output = [.flip, .tick]
         } else if touches.values.contains(where: { $0.part == .swiping }) {
             touch.part = .swiping
         } else if let others = swipers(with: touch), others.contains(where: { touches[$0]?.part != .undecided }) || key == nil {
@@ -117,7 +127,7 @@ public struct TouchReader {
     public mutating func moved(_ id: Int, to point: CGPoint, time: Double) -> [Output] {
         guard var touch = touches[id] else { return [] }
         var output: [Output] = []
-        let isFar = hypot(point.x - touch.start.x, point.y - touch.start.y) > Self.slop
+        let isFar = hypot(point.x - touch.start.x, point.y - touch.start.y) > slop(of: touch)
         switch touch.part {
         case .undecided where isFar:
             if let others = swipers(with: touch, id) {
@@ -184,7 +194,7 @@ public struct TouchReader {
     public mutating func ended(_ id: Int, time: Double) -> [Output] {
         guard let touch = touches[id] else { return [] }
         switch touch.part {
-        case .undecided where hypot(touch.last.x - touch.start.x, touch.last.y - touch.start.y) > Self.slop:
+        case .undecided where hypot(touch.last.x - touch.start.x, touch.last.y - touch.start.y) > slop(of: touch):
             // It was about to scroll or zoom.
             touches[id] = nil
             return []
@@ -210,7 +220,7 @@ public struct TouchReader {
         case .armed:
             touches[id] = nil
             return type(touch.key)
-        case .pointer, .lifted, .swiping:
+        case .pointer, .lifted, .swiping, .done:
             touches[id] = nil
             return []
         case .scrolling:
@@ -290,6 +300,12 @@ public struct TouchReader {
     }
 
     // MARK: Pieces
+
+    /// A finger that has company means to scroll or zoom, and that should start at once.
+    private func slop(of touch: Touch) -> CGFloat {
+        let hasCompany = touches.values.count { abs($0.began - touch.began) <= Self.pairDelay } > 1
+        return touch.key == nil || hasCompany ? Self.slop : keySlop
+    }
 
     private mutating func type(_ key: Key?) -> [Output] {
         guard let usage = key?.usage else { return [] }

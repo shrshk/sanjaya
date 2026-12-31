@@ -15,7 +15,7 @@ class TouchSurface: UIView {
         }
     }
 
-    private(set) var reader = TouchReader()
+    var reader = TouchReader()
     private var numbers: [ObjectIdentifier: Int] = [:]
     private var nextNumber = 0
     private var timer: CADisplayLink?
@@ -41,6 +41,7 @@ class TouchSurface: UIView {
 
     func key(at point: CGPoint) -> Key? { nil }
     func zoom(_ factor: CGFloat) {}
+    func flip() {}
     /// Called after every touch, with what came out of it.
     func changed(_ outputs: [TouchReader.Output]) {}
 
@@ -83,6 +84,7 @@ class TouchSurface: UIView {
             case .tick: tick.impactOccurred()
             case .grab: grab.impactOccurred()
             case .zoom(let factor): zoom(factor)
+            case .flip: flip()
             }
         }
         if reader.needsTime, timer == nil {

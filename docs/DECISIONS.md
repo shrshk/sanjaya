@@ -2,6 +2,13 @@
 
 Newest first within a phase. The plan is `PLAN.md`; this file wins where they differ.
 
+## Keyboard on a narrow screen, 2026-12-31
+
+- **Under 560 points wide it is a phone's keyboard,** not a shrunken Mac one: letters are 45 points wide instead of 30 on a
+  closed iPhone Duo. The Mac's own keys sit in a row above, and the rarer ones on a second page.
+- **A thumb may roll 18 points and still type.** With the 8 points of the large keyboard it lost letters and hid the keys.
+- **The picture gets only the height it can use,** and the keys get the rest.
+
 ## Voice, 2026-12-31
 
 - **Skyfall gets requests through its text field.** It has no other way in for one. Sanjaya opens the field with Skyfall's

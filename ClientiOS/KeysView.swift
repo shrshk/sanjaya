@@ -16,6 +16,11 @@ final class KeysView: UIView {
     private var keyboard = KeyboardLayout(size: .zero)
     private var caps: [Cap] = []
     private var isShown = false
+    var isCompact: Bool { keyboard.isCompact }
+    /// Shows the rarer keys, where not all of them fit.
+    var isFlipped = false {
+        didSet { if isFlipped != oldValue { rebuild() } }
+    }
     private var held: Set<UInt16> = []
 
     init() {
@@ -28,8 +33,11 @@ final class KeysView: UIView {
 
     override func layoutSubviews() {
         super.layoutSubviews()
-        guard bounds.size != keyboard.size else { return }
-        keyboard = KeyboardLayout(size: bounds.size)
+        if bounds.size != keyboard.size { rebuild() }
+    }
+
+    private func rebuild() {
+        keyboard = KeyboardLayout(size: bounds.size, isFlipped: isFlipped)
         layer.sublayers = nil
         caps = keyboard.keys.map(makeCap)
     }
@@ -146,7 +154,7 @@ final class KeysView: UIView {
         guard size.width > 0, size.height > 0 else { return nil }
         let frame = CGRect(origin: .zero, size: size)
         return UIGraphicsImageRenderer(size: size).image { _ in
-            let points = min(size.height * 0.4, key.label.count > 2 ? 12 : 19)
+            let points = min(size.height * 0.4, key.label.count > 2 ? 12 : key.upper == nil ? 22 : 19)
             if let upper = key.upper {
                 draw(upper, in: frame.offsetBy(dx: 0, dy: -size.height * 0.2), size: points * 0.8, color: .lightGray)
                 draw(key.label, in: frame.offsetBy(dx: 0, dy: size.height * 0.18), size: points, color: .white)

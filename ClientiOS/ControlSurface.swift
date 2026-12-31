@@ -21,6 +21,7 @@ final class ControlView: TouchSurface {
     var showsKeys = false {
         didSet {
             guard showsKeys != oldValue else { return }
+            if showsKeys { keys.isFlipped = false }
             glow.fade("opacity", from: showsKeys ? 1 : 0, to: showsKeys ? 0 : 1, seconds: 0.2)
             // They go from under the finger that points, and come from the space bar.
             let origin = showsKeys ? CGPoint(x: keys.bounds.midX, y: keys.bounds.maxY) : pad.convert(lastPlace, to: keys.layer)
@@ -74,6 +75,8 @@ final class ControlView: TouchSurface {
             mark.path = path
         }
         keys.frame = frame.insetBy(dx: 5, dy: 5)
+        keys.layoutIfNeeded()
+        reader.keySlop = keys.isCompact ? TouchReader.thumbSlop : 8
     }
 
     /// Without the keys only a modifier that is still down can be touched, to let go of it.
@@ -82,6 +85,7 @@ final class ControlView: TouchSurface {
         return showsKeys || key?.usage.map(reader.heldModifiers.contains) ?? false ? key : nil
     }
 
+    override func flip() { keys.isFlipped.toggle() }
     override func zoom(_ factor: CGFloat) { model.onZoom?(factor) }
 
     // MARK: Light

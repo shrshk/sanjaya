@@ -40,6 +40,7 @@ The phone asks for Face ID when you open Sanjaya. You can turn that off in the â
 
 A tap on the picture clicks there. The keys come up by themselves when a text field on the Mac gets the focus. Some apps do
 not tell macOS about their text fields. For those there is a button at the right end of the bar.
+On a narrow screen, like a closed iPhone Duo, the keys are laid out like a phone's. `#+=` shows the rest of them.
 
 The bar along the fold shows the Mac's open apps. Tap one to bring it forward. The grid button beside them
 opens the Mac's view of all apps.

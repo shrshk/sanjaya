@@ -9,9 +9,15 @@ struct SessionView: View {
     let lock: AppLock
     let mac: SavedMac
     @AppStorage("showsNumbers") private var showsNumbers = true
+    /// A phone held upright, like a closed iPhone Duo: the picture gets the height it can use and the keys get the rest.
+    @State private var pictureHeight: CGFloat?
 
     var body: some View {
         halves
+            .onGeometryChange(for: CGFloat?.self) { space in
+                let size = space.size
+                return size.width < 560 && size.height > size.width ? min(size.width * 0.65, size.height / 2) : nil
+            } action: { pictureHeight = $0 }
             .background(.black)
             .persistentSystemOverlays(.hidden)
             .statusBarHidden()
@@ -20,7 +26,12 @@ struct SessionView: View {
     }
 
     @ViewBuilder private var halves: some View {
-        if #available(iOS 27.1, *) {
+        if let pictureHeight {
+            VStack(spacing: 0) {
+                picture.frame(height: pictureHeight)
+                controls
+            }
+        } else if #available(iOS 27.1, *) {
             ArrangementView { picture } secondary: { controls }
                 .arrangementViewStyle(.split.axes(.vertical))
         } else {
