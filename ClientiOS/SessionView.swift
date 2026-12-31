@@ -9,37 +9,24 @@ struct SessionView: View {
     let lock: AppLock
     let mac: SavedMac
     @AppStorage("showsNumbers") private var showsNumbers = true
-    /// A phone held upright, like a closed iPhone Duo: the picture gets the height it can use and the keys get the rest.
-    @State private var pictureHeight: CGFloat?
 
     var body: some View {
-        halves
-            .onGeometryChange(for: CGFloat?.self) { space in
-                let size = space.size
-                return size.width < 560 && size.height > size.width ? min(size.width * 0.65, size.height / 2) : nil
-            } action: { pictureHeight = $0 }
-            .background(.black)
-            .persistentSystemOverlays(.hidden)
-            .statusBarHidden()
-            .defersSystemGestures(on: .all)
-            .preferredColorScheme(.dark)
-    }
-
-    @ViewBuilder private var halves: some View {
-        if let pictureHeight {
-            VStack(spacing: 0) {
-                picture.frame(height: pictureHeight)
-                controls
-            }
-        } else if #available(iOS 27.1, *) {
-            ArrangementView { picture } secondary: { controls }
-                .arrangementViewStyle(.split.axes(.vertical))
-        } else {
-            VStack(spacing: 0) {
-                picture
-                controls
+        GeometryReader { space in
+            if #available(iOS 27.1, *), space.isFoldedLikeALaptop {
+                ArrangementView { picture } secondary: { controls }
+                    .arrangementViewStyle(.split.axes(.vertical))
+            } else {
+                VStack(spacing: 0) {
+                    picture.frame(height: SessionLayout.pictureHeight(in: space.size))
+                    controls
+                }
             }
         }
+        .background(.black)
+        .persistentSystemOverlays(.hidden)
+        .statusBarHidden()
+        .defersSystemGestures(on: .all)
+        .preferredColorScheme(.dark)
     }
 
     private var picture: some View {
@@ -67,6 +54,14 @@ struct SessionView: View {
             ControlSurface(model: model, isOn: model.state == .connected, showsKeys: model.showsKeys)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
+@available(iOS 27.1, *)
+private extension GeometryProxy {
+    /// Folded, with the fold across the screen. In any other position a vertical split shows only its first view.
+    var isFoldedLikeALaptop: Bool {
+        reservedRegions(kind: .division).contains { $0.isActive && $0.frame.width > $0.frame.height }
     }
 }
 

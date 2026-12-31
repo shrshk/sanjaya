@@ -306,6 +306,10 @@ phase 6 has to test it on a device.
 Sources: [UIHingeInteraction](https://developer.apple.com/documentation/uikit/uihingeinteraction),
 [Strike a pose with adaptive layouts on iPhone Duo](https://developer.apple.com/videos/play/tech-talks/111463/).
 
+**Corrected 2026-12-31:** a split with only the vertical axis shows nothing but its first view when the screen is wider than
+high and not folded. Open flat and sideways, the bar, the trackpad and the keys were gone. The split arrangement is now
+used only while an active division region lies across the screen. Every other position gets a plain stack, `SessionLayout`.
+
 ### Deployment targets: macOS 26, iOS 26
 
 - macOS 26 is the last version for Intel Macs, and an Intel Mac may be a host later.
