@@ -59,7 +59,7 @@ public final class Translator {
     /// Nil when it could not be translated.
     public func english(for request: String, language: String) -> String? {
         start()
-        let line = request.precomposedStringWithCanonicalMapping.split(whereSeparator: { $0.isNewline || $0 == "\t" }).joined(separator: " ")
+        let line = TranslatedRequest.asked(request)
         let bytes = Array("\(language)\t\(line)\n".utf8)
         guard let helper, isReady || answer() == "ready" else { return failed() }
         isReady = true

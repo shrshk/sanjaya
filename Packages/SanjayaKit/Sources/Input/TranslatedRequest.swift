@@ -2,6 +2,12 @@ import Foundation
 
 /// What a translated request looks like, and whether it can be trusted.
 public enum TranslatedRequest {
+    /// One line, without the full stop that speech recognition puts at the end: the model made "Close the notes.p." of one.
+    static func asked(_ request: String) -> String {
+        let line = request.precomposedStringWithCanonicalMapping.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        return String(line.reversed().drop { " .।,'’\"”".contains($0) }.reversed())
+    }
+
     /// The model writes "Don 't close it ." and marks what it does not know with "<unk>".
     static func tidied(_ english: String) -> String {
         var text = english.replacingOccurrences(of: "<unk>", with: "").replacingOccurrences(of: "⋅", with: "")

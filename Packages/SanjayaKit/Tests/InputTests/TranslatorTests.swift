@@ -8,6 +8,9 @@ import Testing
 ])
 func englishIsTidied(raw: String, tidy: String) { #expect(TranslatedRequest.tidied(raw) == tidy) }
 
+@Test(arguments: [("Notes close చేయి.", "Notes close చేయి"), ("नोट्स\tबंद\nकरो।", "नोट्स बंद करो"), ("क्या खुला है?", "क्या खुला है?"), (" . ", "")])
+func theFullStopIsLeftOut(said: String, asked: String) { #expect(TranslatedRequest.asked(said) == asked) }
+
 @Test(arguments: [
     ("నోట్స్ మూయకు", "Close Notes"), ("విండో మూయకు", "Close the Window"), ("నోట్స్ తెరవకు", "Notes Unlock"), ("మెసేజ్ పంపొద్దు", "Send a message"),
     ("ఈ ఫైల్ తొలగించవద్దు.", "Delete this file"), ("मेल मत भेजो", "Send the mail"), ("notes close mat karo", "Close notes"),
@@ -63,6 +66,7 @@ private func helper(_ script: String) throws -> URL {
     guard let translator = Translator(folder: folder, patience: 10_000) else { return }
     #expect(translator.english(for: "नोट्स बंद मत करो", language: "hi") == "Don't close the notes")
     #expect(translator.english(for: "Notes క్లోజ్ చెయ్యి", language: "te") == "Close Notes")
+    #expect(translator.english(for: "Notes close చేయి.", language: "te") == "Close Notes")
     #expect(translator.english(for: "యూట్యూబ్‌లో పిల్లుల కోసం వెతుకు", language: "te")?.lowercased().contains("cats") == true)
 }
 #endif
