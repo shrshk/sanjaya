@@ -57,7 +57,7 @@ struct LockCover: View {
         ZStack {
             Color.black
             VStack(spacing: 20) {
-                LogoView().foregroundStyle(.indigo)
+                LogoView()
                 if lock.isLocked {
                     Button("Unlock") {
                         Task {
