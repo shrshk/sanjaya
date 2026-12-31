@@ -7,6 +7,7 @@ import os
 /// follows once the field says exactly the request. The request is never logged.
 final class SkyfallRequests: Sendable {
     static let appID = "io.github.pyckamil.skyfall"
+    static var isInstalled: Bool { NSWorkspace.shared.urlForApplication(withBundleIdentifier: appID) != nil }
     private let queue = DispatchQueue(label: "com.shrshk.sanjaya.skyfall", qos: .userInitiated)
 
     func take(_ request: String, answer: @escaping @Sendable (RequestResult) -> Void) {

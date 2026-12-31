@@ -47,7 +47,8 @@ opens the Mac's view of all apps.
 
 **Voice is optional.** It needs [Skyfall](https://github.com/PycKamil/skyfall), a separate app, open on the Mac. Nothing else in
 Sanjaya does. Hold the microphone key, say what you want in English, Hindi or Telugu, and let go: Skyfall gets your words and
-does it. Slide away before letting go to throw them away. The ⋯ menu has the language.
+does it. Slide away before letting go to throw them away. The ⋯ menu has the language. Without Skyfall on the Mac the
+microphone does not show; after installing it, connect again.
 
 **Text size** in the ⋯ menu makes everything on the Mac larger while the phone is connected, by switching the Mac's display to
 one of its own smaller sizes. The size and the windows on the desktop in view go back when the session ends.

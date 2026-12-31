@@ -104,7 +104,7 @@ private struct SessionBar: View {
                     Text("Larger").tag(TextSize.larger)
                 }
                 .pickerStyle(.menu)
-                if Voice.languages.count > 1 {
+                if model.hasVoice, Voice.languages.count > 1 {
                     Picker("Voice", systemImage: "mic", selection: Bindable(model.voice).language) {
                         ForEach(Voice.languages, id: \.self) { Text($0.name) }
                     }
@@ -121,7 +121,7 @@ private struct SessionBar: View {
             }
             .buttonStyle(Springy()).disabled(model.state != .connected)
             AppRow(model: model)
-            VoiceKey(model: model).disabled(model.state != .connected)
+            if model.hasVoice { VoiceKey(model: model).disabled(model.state != .connected) }
             PasteButton(payloadType: String.self) { texts in
                 Task { @MainActor in texts.forEach(model.type) }
             }

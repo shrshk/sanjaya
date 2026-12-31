@@ -136,6 +136,7 @@ final class HostSession {
         focus.start(link)
         // They may have changed since the phone was paired, for example because Tailscale is new here.
         link.send(.addresses(Reach.addresses))
+        link.send(.assistant(isInstalled: SkyfallRequests.isInstalled))
         if awake == nil {
             // Keeps the display on, because this Mac may lock as soon as it goes dark.
             awake = ProcessInfo.processInfo.beginActivity(

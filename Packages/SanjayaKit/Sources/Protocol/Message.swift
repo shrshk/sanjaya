@@ -38,6 +38,8 @@ public enum Message: Equatable, Sendable {
     /// Something the user asked for in words, for the assistant on the host.
     case request(String)
     case requestResult(RequestResult)
+    /// Whether the host has the assistant that requests need. Without one the client offers no voice.
+    case assistant(isInstalled: Bool)
 }
 
 public enum Role: UInt8, Sendable { case host, client }
@@ -158,7 +160,7 @@ private enum Kind: UInt8 {
     case hello = 0x01, bye, ping, pong
     case videoConfig = 0x10, videoFrame, keyframeRequest, pictureSpace, frameArrived
     case key = 0x20, pointerMove, button, scroll, text, pointerTo, bringForward, textSize, showAllApps, request
-    case cursorShape = 0x30, cursorPlace, textFocused, apps, appIcon, addresses, requestResult
+    case cursorShape = 0x30, cursorPlace, textFocused, apps, appIcon, addresses, requestResult, assistant
     case pair = 0x40, paired
 }
 
@@ -241,6 +243,9 @@ extension Message {
         case .requestResult(let result):
             kind = .requestResult
             w.integer(result.rawValue)
+        case .assistant(let isInstalled):
+            kind = .assistant
+            w.integer(UInt8(isInstalled ? 1 : 0))
         case .pair(let code):
             kind = .pair
             w.data.append(code.prefix(64))
@@ -340,6 +345,7 @@ extension Message {
             guard payload.count <= Self.longestText else { throw WireError.tooLong }
             self = .request(try r.string(payload.count))
         case .requestResult: self = .requestResult(try r.value())
+        case .assistant: self = .assistant(isInstalled: try r.integer(UInt8.self) == 1)
         case .pair: self = .pair(code: r.rest())
         case .paired: self = .paired
         case .pictureSpace: self = .pictureSpace(width: try r.integer(), height: try r.integer())

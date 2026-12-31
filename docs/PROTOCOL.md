@@ -51,6 +51,7 @@ Every message is a 5-byte header and a payload.
 | `0x34` | `appIcon` | host | app `i32`, then a PNG of 60,000 bytes at most |
 | `0x35` | `addresses` | host | count `u8`, 8 at most, then for each: length `u8`, UTF-8 |
 | `0x36` | `requestResult` | host | `u8`: 0 taken, 1 the assistant is not open, 2 it did not take it |
+| `0x37` | `assistant` | host | `u8`: 1 when the assistant is installed. Sent when a session starts; without it the client hides voice |
 | `0x40` | `pair` | client | the code from the QR, 16 bytes |
 | `0x41` | `paired` | host | none |
 

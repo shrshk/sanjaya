@@ -22,6 +22,8 @@ final class ClientModel {
     private(set) var state = State.connecting
     private(set) var apps: [OpenApp] = []
     private(set) var icons: [Int32: UIImage] = [:]
+    /// Voice is optional: the Mac needs Skyfall for it.
+    private(set) var hasVoice = false
     /// Whether the lower half shows its keys or is a bare trackpad.
     private(set) var showsKeys = false
     /// How large the Mac shows everything while this device is connected.
@@ -86,6 +88,7 @@ final class ClientModel {
     }
 
     func open(_ mac: SavedMac) {
+        if current?.key != mac.key { hasVoice = false }
         current = mac
         failures = 0
         isStuck = false
@@ -159,6 +162,7 @@ final class ClientModel {
         case .textFocused: textFocused()
         case .addresses(let new): keep(new)
         case .requestResult(let result): voice.answered(result)
+        case .assistant(let isInstalled): hasVoice = isInstalled
         case .apps(let new):
             apps = new
             icons = icons.filter { icon in new.contains { $0.id == icon.key } }
@@ -220,7 +224,7 @@ final class ClientModel {
         }
         events.message = { message in
             switch message {
-            case .cursorShape, .cursorPlace, .textFocused, .apps, .appIcon, .addresses, .requestResult:
+            case .cursorShape, .cursorPlace, .textFocused, .apps, .appIcon, .addresses, .requestResult, .assistant:
                 Task { @MainActor in if self.tries == number { self.take(message) } }
             default: video.take(message)
             }

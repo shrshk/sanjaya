@@ -32,6 +32,8 @@ private let everyMessage: [Message] = [
     .addresses(["192.0.2.7", "100.64.0.1"]),
     .request("open Notes, నోట్స్ తెరువు"),
     .requestResult(.notRunning),
+    .assistant(isInstalled: true),
+    .assistant(isInstalled: false),
 ]
 
 private func decode(_ bytes: Data) throws -> Message? {
