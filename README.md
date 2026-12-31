@@ -44,8 +44,8 @@ A tap on the picture clicks there. The keys come up by themselves when a text fi
 not tell macOS about their text fields. For those there is a keyboard button in the bar.
 
 **Unless the phone is folded like a laptop,** the Mac's picture fills the screen, and the arrow at the right end of the bar hides
-and shows the trackpad. While it is hidden, tap the picture to click and drag it with two fingers to scroll. While it shows, the
-picture follows the pointer. Pinch to see all of it.
+and shows the trackpad. On an open folding iPhone or an iPad it starts hidden. While it is hidden, tap the picture to
+click and drag it with two fingers to scroll. When it opens, the picture shrinks so that all of the Mac stays in view.
 
 On a narrow screen, like a closed iPhone Duo, the keys are laid out like a phone's. `#+=` shows the rest of them.
 

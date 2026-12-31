@@ -27,9 +27,7 @@ final class ClientModel {
     /// Whether the lower half shows its keys or is a bare trackpad.
     private(set) var showsKeys = false
     /// Whether the trackpad stays when there are no keys. Folded like a laptop it is always there.
-    private var keepsPad = UserDefaults.standard.object(forKey: "keepsPad") as? Bool ?? true {
-        didSet { UserDefaults.standard.set(keepsPad, forKey: "keepsPad") }
-    }
+    private var keepsPad = true
     var showsPad: Bool { keepsPad || showsKeys }
     /// How large the Mac shows everything while this device is connected.
     var textSize = TextSize(rawValue: UInt8(clamping: UserDefaults.standard.integer(forKey: ClientModel.textSizeKey))) ?? .normal {
@@ -177,6 +175,11 @@ final class ClientModel {
     func toggleKeys() {
         keysSoon?.cancel()
         showsKeys.toggle()
+    }
+
+    /// For a new shape of the screen.
+    func startPad(open: Bool) {
+        if keepsPad != open { keepsPad = open }
     }
 
     func togglePad() {

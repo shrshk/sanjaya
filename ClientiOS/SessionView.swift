@@ -52,6 +52,7 @@ struct SessionView: View {
         }
         .frame(width: space.width, height: space.height)
         .clipped()
+        .onChange(of: SessionLayout.isNarrow(space), initial: true) { _, isNarrow in model.startPad(open: isNarrow) }
     }
 
     private func picture(covered: CGFloat = 0) -> some View {
@@ -270,10 +271,11 @@ private struct ScreenPicture: UIViewRepresentable {
         var covered: CGFloat = 0 {
             didSet {
                 guard covered != oldValue else { return }
-                let before = zoom.frame
+                let layers = [video.layer, model.pointer.layer], before = layers.map(\.frame)
+                // All of the Mac shows above the pad when it opens.
+                if oldValue == 0 { zoom = PictureZoom() }
                 place()
-                if let spot = model.pointer.spot { change { $0.reveal(spot) } }
-                slide(from: before)
+                for (layer, old) in zip(layers, before) { Self.move(layer, from: old) }
             }
         }
         private var lastTap = (time: 0.0, place: CGPoint.zero, spot: CGPoint.zero, count: UInt8(0))
@@ -333,21 +335,21 @@ private struct ScreenPicture: UIViewRepresentable {
             }
             var seen = bounds
             seen.size.height = max(seen.height - covered, 1)
-            zoom.fit(AVMakeRect(aspectRatio: size, insideRect: bounds), in: seen)
+            zoom.fit(AVMakeRect(aspectRatio: size, insideRect: seen), in: seen)
             show()
         }
 
-        /// The picture and the pointer go along with the pad instead of jumping.
-        private func slide(from old: CGRect) {
-            guard old.size == zoom.frame.size, old != zoom.frame, !UIAccessibility.isReduceMotionEnabled else { return }
-            for layer in [video.layer, model.pointer.layer] {
-                let move = CABasicAnimation(keyPath: "position")
-                move.isAdditive = true
-                move.fromValue = CGPoint(x: old.minX - zoom.frame.minX, y: old.minY - zoom.frame.minY)
-                move.toValue = CGPoint.zero
-                move.duration = 0.25
-                move.timingFunction = CAMediaTimingFunction(name: .easeOut)
-                layer.add(move, forKey: "slide")
+        /// The picture and the pointer shrink and grow along with the pad instead of jumping.
+        private static func move(_ layer: CALayer, from old: CGRect) {
+            let new = layer.frame
+            guard old.width > 0, new.width > 0, old != new, !UIAccessibility.isReduceMotionEnabled else { return }
+            let place = CABasicAnimation(keyPath: "position"), size = CABasicAnimation(keyPath: "transform.scale")
+            place.fromValue = CGPoint(x: old.midX, y: old.midY)
+            size.fromValue = old.width / new.width
+            for animation in [place, size] {
+                animation.duration = 0.25
+                animation.timingFunction = CAMediaTimingFunction(name: .easeOut)
+                layer.add(animation, forKey: animation.keyPath)
             }
         }
 

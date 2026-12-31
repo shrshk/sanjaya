@@ -49,29 +49,9 @@ private func zoomed() -> PictureZoom {
     #expect(abs((100 - zoom.frame.minY) / zoom.frame.height - 0.4) < 0.001)
 }
 
-/// The pad covers the lower half of a view that the picture fills.
-private func covered() -> PictureZoom {
-    var zoom = PictureZoom()
-    let whole = CGRect(x: 0, y: 0, width: 600, height: 400)
-    zoom.fit(whole, in: whole)
-    zoom.fit(whole, in: CGRect(x: 0, y: 0, width: 600, height: 200))
-    return zoom
-}
-
-@Test func thePictureKeepsItsSizeWhenThePadCoversSomeOfIt() {
-    var zoom = covered()
-    #expect(zoom.frame.size == CGSize(width: 600, height: 400) && zoom.isCut)
-    zoom.reveal(CGPoint(x: 0.5, y: 1))
-    #expect(zoom.frame.maxY == 200)
-    zoom.reveal(CGPoint(x: 0.5, y: 0))
-    #expect(zoom.frame.minY == 0)
-}
-
-@Test func allOfThePictureCanBeSeenAboveThePad() {
-    var zoom = covered()
-    zoom.zoom(by: 0.01, at: CGPoint(x: 300, y: 100))
-    #expect(zoom.frame == CGRect(x: 150, y: 0, width: 300, height: 200) && !zoom.isCut)
-    let whole = CGRect(x: 0, y: 0, width: 600, height: 400)
-    zoom.fit(whole, in: whole)
-    #expect(zoom.frame == whole)
+@Test func onlyAZoomedPictureIsCut() {
+    var zoom = zoomed()
+    #expect(!zoom.isCut)
+    zoom.zoom(by: 1.2, at: CGPoint(x: 400, y: 200))
+    #expect(zoom.isCut)
 }
