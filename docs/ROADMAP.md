@@ -43,13 +43,14 @@ Words wrong out of 100, as published by TinyASR's authors (FLEURS test set). Not
 
 ## Ready for other people
 
-1. Demo mode: a built-in pretend Mac, to try the app without setup.
-2. Clear messages when the Mac is asleep or locked, or a permission is missing.
-3. Unlocking the Mac from the phone, if macOS allows it.
-4. A signed Mac download, TestFlight and the App Store. These need a paid Apple Developer account.
-5. Updates for the Mac app.
-6. More than one screen.
-7. VoiceOver labels, and a help page for use away from home.
+1. Clear messages when the Mac is asleep or locked, or a permission is missing.
+2. Unlocking the Mac from the phone, if macOS allows it.
+3. A signed Mac download, TestFlight and the App Store. These need a paid Apple Developer account.
+4. Updates for the Mac app.
+5. More than one screen.
+6. VoiceOver labels, and a help page for use away from home.
+
+Done: a demo without a Mac, and the Mac app opening again after a crash.
 
 Before release: a week of daily use, other iPhones, iPads and Macs, a recording of the network traffic, and an outside
 security review.

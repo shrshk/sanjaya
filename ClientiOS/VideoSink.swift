@@ -69,6 +69,13 @@ final class VideoSink: @unchecked Sendable {
         }
     }
 
+    /// For the demo.
+    func show(_ picture: CVPixelBuffer) {
+        let old = size
+        display.show(picture)
+        if size != old { lock.withLock { sizeChanged }?() }
+    }
+
     /// Since the last call, which should be a second ago.
     func takeNumbers() -> Numbers {
         lock.withLock {

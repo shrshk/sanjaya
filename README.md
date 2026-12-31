@@ -45,6 +45,10 @@ On a narrow screen, like a closed iPhone Duo, the keys are laid out like a phone
 The bar along the fold shows the Mac's open apps. Tap one to bring it forward. The grid button beside them
 opens the Mac's view of all apps.
 
+**Try it without a Mac:** the phone app has a demo, a pretend Mac inside the phone.
+
+**After a crash** the Mac app opens itself again, usually within seconds. Quitting it from its menu keeps it closed.
+
 **Voice is optional and off at first.** Turn it on in the Mac's setup, or later under Voice in its Sanjaya menu. It needs
 [Skyfall](https://github.com/PycKamil/skyfall), a separate app, open on the Mac. Nothing else in Sanjaya does. Hold the
 microphone key, say what you want, and let go: Skyfall gets your words and does it. Slide away before letting go to throw them

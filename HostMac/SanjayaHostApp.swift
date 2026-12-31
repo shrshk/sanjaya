@@ -3,6 +3,7 @@ import SwiftUI
 @main
 enum Main {
     static func main() {
+        if CrashGuard.isWatcher { CrashGuard.watch() }
         #if DEBUG
         if let mode = CodecSpike.requestedMode { CodecSpike.run(mode) }
         #endif
@@ -35,12 +36,15 @@ final class HostDelegate: NSObject, NSApplicationDelegate {
         if CommandLine.arguments.contains("--input-check") { return InputCheck.run() }
         if CommandLine.arguments.contains("--request-check") { return RequestCheck.run() }
         #endif
+        CrashGuard.start()
         host.session.start()
         #if DEBUG
         if CommandLine.arguments.contains("--print-pairing") { PairingCheck.run(host.session) }
         #endif
         if !ScreenPermission.isOn || !InputInjector.isAllowed || host.session.devices.isEmpty { host.showSetup() }
     }
+
+    func applicationWillTerminate(_ notification: Notification) { CrashGuard.leave() }
 }
 
 /// What the menu and the windows share.

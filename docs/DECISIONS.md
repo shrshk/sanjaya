@@ -2,6 +2,14 @@
 
 Newest first within a phase. The plan is `PLAN.md`; this file wins where they differ.
 
+## Opening again after a crash, and a demo, 2026-12-31
+
+- **A second copy of the Mac app waits at a pipe** and opens the app when the pipe closes without a goodbye. It needs no launch agent
+  and no new permission, and takes 9 MB. On purpose crashed after a minute, the app listened again 2 s later. When it
+  lived less than a minute, the watcher waits a minute, so a crash at the start does not repeat all the time.
+- **The demo answers the same messages as a Mac**, on the phone. `DemoMac` is the state, with tests, and `DemoScreen` draws it into
+  the layer the video uses, so zoom, pointer, keys and the app bar are the real ones. It uses no network and saves nothing.
+
 ## Voice is a choice, and other languages become English first, 2026-12-31
 
 - **Voice is off until chosen on the Mac**, each language but English is one more choice, and the Mac refuses what was not

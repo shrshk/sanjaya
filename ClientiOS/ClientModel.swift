@@ -51,6 +51,9 @@ final class ClientModel {
     @ObservationIgnored private var keysSoon: Task<Void, Never>?
     @ObservationIgnored private var space: Message?
     @ObservationIgnored private var link: Link?
+    /// Instead of a link, while the pretend Mac is on the screen.
+    private(set) var isDemo = false
+    @ObservationIgnored private var demo: DemoScreen?
     @ObservationIgnored private var attempt: Attempt?
     @ObservationIgnored private var retry: Task<Void, Never>?
     @ObservationIgnored private var code: Data?
@@ -66,6 +69,10 @@ final class ClientModel {
         macs = UserDefaults.standard.data(forKey: Self.macsKey)
             .flatMap { try? JSONDecoder().decode([SavedMac].self, from: $0) } ?? []
         #if DEBUG
+        if UserDefaults.standard.bool(forKey: "demo") {
+            openDemo()
+            return
+        }
         // A simulator has no camera to scan with.
         if let text = UserDefaults.standard.string(forKey: "pair"), pair(text) { return }
         #endif
@@ -87,7 +94,25 @@ final class ClientModel {
         return true
     }
 
+    /// A pretend Mac on this device. It is never saved, and nothing goes over the network.
+    func openDemo() {
+        guard let key = Fingerprint(Data(count: 32)) else { return }
+        close()
+        pointer.reset()
+        icons = [:]
+        hasVoice = false
+        showsKeys = false
+        let demo = DemoScreen(video)
+        self.demo = demo
+        isDemo = true
+        current = SavedMac(key: key, name: "Demo Mac", port: 0, addresses: [])
+        state = .connected
+        demo.greeting.forEach(take)
+    }
+
     func open(_ mac: SavedMac) {
+        demo = nil
+        isDemo = false
         if current?.key != mac.key { hasVoice = false }
         current = mac
         failures = 0
@@ -97,6 +122,8 @@ final class ClientModel {
 
     func close() {
         stop()
+        demo = nil
+        isDemo = false
         current = nil
         code = nil
     }
@@ -119,6 +146,10 @@ final class ClientModel {
     }
 
     func send(_ message: Message) {
+        if let demo {
+            pointer.sending(message)
+            return demo.take(message).forEach(take)
+        }
         guard let link else { return }
         link.send(message)
         pointer.sending(message)
@@ -214,7 +245,7 @@ final class ClientModel {
     }
 
     private func connect() {
-        guard let mac = current, !isPaused else { return }
+        guard let mac = current, !isPaused, demo == nil else { return }
         stop()
         pointer.reset()
         apps = []

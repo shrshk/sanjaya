@@ -7,6 +7,8 @@ public final class FrameDisplay: @unchecked Sendable {
     private let lock = NSLock()
     private var builder = SampleBufferBuilder()
     private var sent = 0
+    /// Of a picture that was drawn here and did not come as video.
+    private var drawnSize: CMVideoDimensions?
 
     @MainActor public init(_ layer: AVSampleBufferDisplayLayer) {
         layer.videoGravity = .resizeAspect
@@ -26,11 +28,32 @@ public final class FrameDisplay: @unchecked Sendable {
             }
             renderer.enqueue(sample)
             sent += 1
+            drawnSize = nil
             return true
         }
     }
 
-    public var size: CMVideoDimensions? { lock.withLock { builder.size } }
+    /// Shows a picture that was drawn on this device.
+    public func show(_ picture: CVPixelBuffer) {
+        var format: CMVideoFormatDescription?
+        CMVideoFormatDescriptionCreateForImageBuffer(allocator: nil, imageBuffer: picture, formatDescriptionOut: &format)
+        guard let format else { return }
+        var timing = CMSampleTimingInfo(duration: .invalid, presentationTimeStamp: CMClockGetTime(CMClockGetHostTimeClock()), decodeTimeStamp: .invalid)
+        var sample: CMSampleBuffer?
+        CMSampleBufferCreateReadyWithImageBuffer(
+            allocator: nil, imageBuffer: picture, formatDescription: format, sampleTiming: &timing, sampleBufferOut: &sample)
+        guard let sample else { return }
+        sample.sampleAttachments[0][.displayImmediately] = true
+        lock.withLock {
+            if renderer.status == .failed { renderer.flush() }
+            // Video after this starts over with a keyframe.
+            builder.reset()
+            drawnSize = CMVideoFormatDescriptionGetDimensions(format)
+            renderer.enqueue(sample)
+        }
+    }
+
+    public var size: CMVideoDimensions? { lock.withLock { drawnSize ?? builder.size } }
 
     /// Frames handed to the layer since the start. Only ever grows, so several readers can each work out a rate.
     public var framesSent: Int { lock.withLock { sent } }

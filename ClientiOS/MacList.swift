@@ -19,13 +19,14 @@ struct MacList: View {
             }
             .overlay {
                 if model.macs.isEmpty {
-                    FirstSteps { isScanning = true }
+                    FirstSteps { isScanning = true } demo: { model.openDemo() }
                 }
             }
             .navigationTitle("Sanjaya")
             .toolbar {
                 Menu("Settings", systemImage: "ellipsis") {
                     Toggle("Ask for Face ID", systemImage: "faceid", isOn: $lock.isOn)
+                    Button("Try the Demo", systemImage: "sparkles.rectangle.stack") { model.openDemo() }
                 }
                 if !model.macs.isEmpty { Button("Add a Mac", systemImage: "qrcode.viewfinder") { isScanning = true } }
             }
@@ -36,6 +37,7 @@ struct MacList: View {
 
 private struct FirstSteps: View {
     let scan: () -> Void
+    let demo: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 22) {
@@ -45,6 +47,8 @@ private struct FirstSteps: View {
             step(3, "Scan the code", "With this button or the Camera app, on the same Wi-Fi as the Mac.")
             Button(action: scan) { Text("Scan the Code").frame(maxWidth: .infinity) }
                 .buttonStyle(.borderedProminent).controlSize(.large)
+            Button(action: demo) { Text("Try It Without a Mac").frame(maxWidth: .infinity) }
+                .buttonStyle(.bordered).controlSize(.large)
             Label("No account and no server. Your Mac's screen comes straight here, encrypted.", systemImage: "lock.fill")
                 .font(.footnote).foregroundStyle(.secondary)
         }

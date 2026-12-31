@@ -56,7 +56,7 @@ struct SessionView: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .overlay(alignment: .bottomTrailing) {
-                if showsNumbers, model.state == .connected { SessionNumbers(model: model) }
+                if showsNumbers, model.state == .connected, !model.isDemo { SessionNumbers(model: model) }
             }
             .overlay(alignment: .bottom) { VoiceBanner(voice: model.voice) }
     }
@@ -98,24 +98,26 @@ private struct SessionBar: View {
     var body: some View {
         HStack(spacing: 10) {
             Menu {
-                Picker("Text size", systemImage: "textformat.size", selection: $model.textSize) {
-                    Text("Normal").tag(TextSize.normal)
-                    Text("Large").tag(TextSize.large)
-                    Text("Larger").tag(TextSize.larger)
+                if !model.isDemo {
+                    Picker("Text size", systemImage: "textformat.size", selection: $model.textSize) {
+                        Text("Normal").tag(TextSize.normal)
+                        Text("Large").tag(TextSize.large)
+                        Text("Larger").tag(TextSize.larger)
+                    }
+                    .pickerStyle(.menu)
+                    Toggle("Show delay", systemImage: "speedometer", isOn: $showsNumbers)
                 }
-                .pickerStyle(.menu)
                 if model.hasVoice, model.voice.languages.count > 1 {
                     Picker("Voice", systemImage: "mic", selection: Bindable(model.voice).language) {
                         ForEach(model.voice.languages, id: \.self) { Text($0.name) }
                     }
                     .pickerStyle(.menu)
                 }
-                if !model.hasVoice, model.state == .connected {
+                if !model.hasVoice, model.state == .connected, !model.isDemo {
                     Text("Voice is off. Turn it on in the Mac's Sanjaya menu.")
                 }
                 Toggle("Ask for Face ID", systemImage: "faceid", isOn: $lock.isOn)
-                Toggle("Show delay", systemImage: "speedometer", isOn: $showsNumbers)
-                Button("Disconnect", systemImage: "xmark") { model.close() }
+                Button(model.isDemo ? "Leave the Demo" : "Disconnect", systemImage: "xmark") { model.close() }
             } label: {
                 Label("Session", systemImage: "ellipsis").frame(width: 36, height: 40).contentShape(.rect)
             }
