@@ -12,9 +12,25 @@ Hold a key on the phone, talk, and the Mac does it.
 3. **Telugu and Hindi.** Try Telegram's [TinyASR](https://huggingface.co/TelegramMessenger/TinyASR) on the phone, next to
    Apple's own recognition, with the same recorded sentences.
    - Test real commands, and sentences that mix in English words and app names.
-   - Test whether Skyfall's model understands Telugu and Hindi text, or needs it translated to English first.
+   - Skyfall's model understands typed Telugu and Hindi, so nothing needs translating first (below). Write Skyfall's word
+     lists for both, for app names, web searches and risky words.
    - TinyASR would be the first third-party code in the app (Apache 2.0). It goes in only if it clearly wins.
-4. **Approve from the phone** before anything risky runs on the Mac.
+4. **Approve from the phone** before anything risky runs on the Mac. Skyfall's own Confirm button takes only a click from
+   real hardware, so this needs our own version of it.
+
+Skyfall 0.4.1's model, 2026-12-31, on an M2 with 8 GB: the same 20 typed commands on one recorded Safari window, deciding
+only, nothing carried out. Asking first about the right thing counts as right.
+
+| Commands in | Right, of 20 |
+|---|---|
+| English | 20 |
+| Hindi | 16 |
+| Telugu | 14 |
+| Hindi with English words | 17 |
+| Telugu with English words | 18 |
+
+The misses are mostly app names in Hindi or Telugu script, YouTube searches, and typing into a field. A decision took about
+0.3 s; the first after starting took 59 s. The test tool's memory peaked near 770 MB.
 
 Words wrong out of 100, as published by TinyASR's authors (FLEURS test set). Not measured here yet:
 
