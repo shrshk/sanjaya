@@ -110,6 +110,9 @@ private struct SessionBar: View {
                     }
                     .pickerStyle(.menu)
                 }
+                if !model.hasVoice, model.state == .connected {
+                    Text("Voice is off. Turn it on in the Mac's Sanjaya menu.")
+                }
                 Toggle("Ask for Face ID", systemImage: "faceid", isOn: $lock.isOn)
                 Toggle("Show delay", systemImage: "speedometer", isOn: $showsNumbers)
                 Button("Disconnect", systemImage: "xmark") { model.close() }

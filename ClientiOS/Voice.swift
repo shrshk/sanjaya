@@ -45,6 +45,15 @@ final class Voice {
         }
     }
 
+    /// Nobody says a command in the time of a tap, so what the microphone heard is thrown away.
+    func nextLanguage() {
+        cancel()
+        let at = languages.firstIndex(of: language) ?? 0
+        language = languages[(at + 1) % languages.count]
+        UISelectionFeedbackGenerator().selectionChanged()
+        note("\(language.name): hold and talk", turn)
+    }
+
     func offer(_ offered: Set<SpokenLanguage>) {
         #if TINYASR
         languages = Language.allCases.filter { $0.spoken.map(offered.contains) ?? true }

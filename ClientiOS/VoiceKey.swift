@@ -1,10 +1,11 @@
 import SwiftUI
 
-/// Hold it, talk, let go. Sliding away before letting go throws it away.
+/// Hold it, talk, let go. Sliding away before letting go throws it away. A quick tap goes to the next language.
 struct VoiceKey: View {
     let model: ClientModel
     @GestureState private var drag: CGSize?
     @State private var isAway = false
+    @State private var pressed = ContinuousClock.now
 
     private var isOn: Bool { [.preparing, .listening].contains(model.voice.stage) }
 
@@ -16,7 +17,7 @@ struct VoiceKey: View {
             .animation(.spring(duration: 0.25, bounce: 0.4), value: drag == nil)
             .frame(width: 40, height: 40)
             .overlay(alignment: .bottomTrailing) {
-                if model.voice.language != .english {
+                if model.voice.languages.count > 1 {
                     Text(model.voice.language.name.prefix(1)).font(.system(size: 11, weight: .bold)).foregroundStyle(.indigo)
                 }
             }
@@ -24,11 +25,20 @@ struct VoiceKey: View {
             .gesture(DragGesture(minimumDistance: 0).updating($drag) { value, drag, _ in drag = value.translation })
             .onChange(of: drag) { old, new in
                 if let new {
-                    if old == nil { model.talk() }
+                    if old == nil {
+                        pressed = .now
+                        model.talk()
+                    }
                     isAway = hypot(new.width, new.height) > 90
                 } else if old != nil {
                     // Also when the system takes the touch away.
-                    if isAway { model.voice.cancel() } else { model.voice.release() }
+                    if isAway {
+                        model.voice.cancel()
+                    } else if model.voice.languages.count > 1, .now - pressed < .milliseconds(250) {
+                        model.voice.nextLanguage()
+                    } else {
+                        model.voice.release()
+                    }
                     isAway = false
                 }
             }

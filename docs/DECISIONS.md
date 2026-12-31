@@ -25,7 +25,9 @@ Newest first within a phase. The plan is `PLAN.md`; this file wins where they di
   that knows words of a language, and it can only stop a request.
 - **The model runs in a program of its own**, so it can neither crash a session nor stay in memory. `Tools/Translate` also shrinks
   the published model from 847 to 214 MB; all 121 answers stayed the same.
-- All of this was typed text. No person has tried it by voice yet.
+- **The person picks the language, with a tap on the microphone.** In the first try by voice, Hindi and Telugu were spoken while
+  the phone listened in English: Skyfall got "Notes Close Karo". TinyASR's language detector is too unsure on such short commands
+  that mix in English words: 21 of 24 English, 16 of 16 Hindi and 4 of 8 Telugu ones, spoken by macOS voices.
 
 ## Hindi and Telugu, 2026-12-31
 

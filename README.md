@@ -51,7 +51,8 @@ microphone key, say what you want, and let go: Skyfall gets your words and does 
 away.
 
 English needs nothing more. Hindi and Telugu are extra choices beside it: the Mac turns them into English first, with a model that is
-in memory only while you talk and for two minutes after. The phone shows the English. The phone's ⋯ menu has the language.
+in memory only while you talk and for two minutes after. The phone shows the English. A quick tap on
+the microphone goes to the next language, and the letter on it shows which one it hears.
 
 **Text size** in the ⋯ menu makes everything on the Mac larger while the phone is connected, by switching the Mac's display to
 one of its own smaller sizes. The size and the windows on the desktop in view go back when the session ends.
