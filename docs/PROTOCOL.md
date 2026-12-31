@@ -44,14 +44,17 @@ Every message is a 5-byte header and a payload.
 | `0x27` | `textSize` | client | size `u8` (0 normal, 1 large, 2 larger) |
 | `0x28` | `showAllApps` | client | none |
 | `0x29` | `request` | client | UTF-8, 4096 bytes at most: what the user asked for in words |
+| `0x2a` | `talking` | client | language `u8` (0 Hindi, 1 Telugu): somebody began to talk in it |
+| `0x2b` | `spoken` | client | language `u8`, then UTF-8, 4096 bytes at most: a request the host turns into English first |
 | `0x30` | `cursorShape` | host | hot spot x and y, width, height, all `f32` in points, then a PNG of 60,000 bytes at most |
 | `0x31` | `cursorPlace` | host | x `f32`, y `f32` in points from the display's top left, display width and height `f32`, moves `u32` |
 | `0x32` | `textFocused` | host | none |
 | `0x33` | `apps` | host | count `u8`, 200 at most, then for each: app `i32`, flags `u8` (bit 0: in front), name length `u8`, name UTF-8 |
 | `0x34` | `appIcon` | host | app `i32`, then a PNG of 60,000 bytes at most |
 | `0x35` | `addresses` | host | count `u8`, 8 at most, then for each: length `u8`, UTF-8 |
-| `0x36` | `requestResult` | host | `u8`: 0 taken, 1 the assistant is not open, 2 it did not take it |
-| `0x37` | `assistant` | host | `u8`: 1 when the assistant is installed. Sent when a session starts; without it the client hides voice |
+| `0x36` | `requestResult` | host | `u8`: 0 taken, 1 the assistant is not open, 2 it did not take it, 3 the host is not sure what was meant |
+| `0x37` | `assistant` | host | `u8` bits: 0 voice is on, 1 Hindi, 2 Telugu. Sent when a session starts and when the choice changes; without bit 0 the client hides voice |
+| `0x38` | `understood` | host | UTF-8, 4096 bytes at most: the English of a `spoken` request |
 | `0x40` | `pair` | client | the code from the QR, 16 bytes |
 | `0x41` | `paired` | host | none |
 

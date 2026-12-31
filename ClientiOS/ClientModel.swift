@@ -127,10 +127,12 @@ final class ClientModel {
     /// While the key is held.
     func talk() {
         guard state == .connected else { return }
+        let language = voice.language.spoken
+        if let language { send(.talking(language)) }
         voice.press(hints: apps.map(\.name)) { [weak self] said in
             // The Mac types it in a field there, which is no reason to show the keys here.
             self?.keysWait = .now + .seconds(4)
-            self?.send(.request(said))
+            self?.send(language.map { .spoken($0, said) } ?? .request(said))
         }
     }
 
@@ -162,7 +164,10 @@ final class ClientModel {
         case .textFocused: textFocused()
         case .addresses(let new): keep(new)
         case .requestResult(let result): voice.answered(result)
-        case .assistant(let isInstalled): hasVoice = isInstalled
+        case .understood(let english): voice.understood(english)
+        case .assistant(let offer):
+            hasVoice = offer.isOn
+            voice.offer(offer.languages)
         case .apps(let new):
             apps = new
             icons = icons.filter { icon in new.contains { $0.id == icon.key } }
@@ -224,7 +229,8 @@ final class ClientModel {
         }
         events.message = { message in
             switch message {
-            case .cursorShape, .cursorPlace, .textFocused, .apps, .appIcon, .addresses, .requestResult, .assistant:
+            case .cursorShape, .cursorPlace, .textFocused, .apps, .appIcon, .addresses, .requestResult, .assistant,
+                .understood:
                 Task { @MainActor in if self.tries == number { self.take(message) } }
             default: video.take(message)
             }

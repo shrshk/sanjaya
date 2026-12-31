@@ -104,9 +104,9 @@ private struct SessionBar: View {
                     Text("Larger").tag(TextSize.larger)
                 }
                 .pickerStyle(.menu)
-                if model.hasVoice, Voice.languages.count > 1 {
+                if model.hasVoice, model.voice.languages.count > 1 {
                     Picker("Voice", systemImage: "mic", selection: Bindable(model.voice).language) {
-                        ForEach(Voice.languages, id: \.self) { Text($0.name) }
+                        ForEach(model.voice.languages, id: \.self) { Text($0.name) }
                     }
                     .pickerStyle(.menu)
                 }

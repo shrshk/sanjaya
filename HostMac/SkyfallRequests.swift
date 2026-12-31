@@ -1,4 +1,5 @@
 import AppKit
+import SanjayaInput
 import SanjayaProtocol
 import os
 
@@ -9,6 +10,42 @@ final class SkyfallRequests: Sendable {
     static let appID = "io.github.pyckamil.skyfall"
     static var isInstalled: Bool { NSWorkspace.shared.urlForApplication(withBundleIdentifier: appID) != nil }
     private let queue = DispatchQueue(label: "com.shrshk.sanjaya.skyfall", qos: .userInitiated)
+
+    // Only touched on `queue`.
+    nonisolated(unsafe) private let translator = makeTranslator()
+    nonisolated(unsafe) private var talks = 0
+
+    private static func makeTranslator() -> Translator? {
+        Bundle.main.resourceURL.flatMap { Translator(folder: $0.appending(path: "Translate")) }
+    }
+    /// False in an app built without Tools/get-translation.sh.
+    static let canTranslate = makeTranslator() != nil
+
+    /// Frees the language model's memory.
+    func letGo() { queue.async { [self] in translator?.stop() } }
+
+    /// Loads the language model while the person still talks, and lets go of it when nobody has for two minutes.
+    func getReady() {
+        queue.async { [self] in
+            translator?.start()
+            talks += 1
+            let talk = talks
+            queue.asyncAfter(deadline: .now() + 120) { [self] in if talks == talk { translator?.stop() } }
+        }
+    }
+
+    /// For a request that is not in English. `understood` gets the English before Skyfall does.
+    func take(
+        _ request: String, in language: SpokenLanguage, understood: @escaping @Sendable (String) -> Void,
+        answer: @escaping @Sendable (RequestResult) -> Void
+    ) {
+        getReady()
+        queue.async { [self] in
+            guard let english = translator?.english(for: request, language: language == .hindi ? "hi" : "te") else { return answer(.unsure) }
+            understood(english)
+            answer(TranslatedRequest.keepsNot(request, in: english) ? Self.hand(over: english) : .unsure)
+        }
+    }
 
     func take(_ request: String, answer: @escaping @Sendable (RequestResult) -> Void) {
         queue.async { answer(Self.hand(over: request)) }

@@ -4,12 +4,13 @@ import SwiftUI
 /// Everything a new Mac needs, one thing at a time. A step that macOS confirms goes on to the next by itself. macOS restarts
 /// the app for Screen Recording, so the wizard picks up at the first thing still missing.
 struct SetupWizard: View {
-    enum Step: Int, CaseIterable { case welcome, control, see, reach, pair, done }
+    enum Step: Int, CaseIterable { case welcome, control, see, reach, pair, voice, done }
 
     let session: HostSession
     @State var step: Step
     @State private var reach = Reach.chosen ?? (Tailscale.state == .on ? .anywhere : .home)
     @State private var tailscale = Tailscale.state
+    @State private var hasSkyfall = SkyfallRequests.isInstalled
     @State private var opensAtLogin = !UserDefaults.standard.bool(forKey: Self.finishedKey) || SMAppService.mainApp.status == .enabled
     @Environment(\.dismiss) private var dismiss
     private static let finishedKey = "hasFinishedSetup"
@@ -33,12 +34,13 @@ struct SetupWizard: View {
         .task {
             while !Task.isCancelled {
                 tailscale = Tailscale.state
+                hasSkyfall = SkyfallRequests.isInstalled
                 if step == .control, InputInjector.isAllowed { go(.see) }
                 if step == .see, ScreenPermission.isOn { go(.reach) }
                 try? await Task.sleep(for: .milliseconds(700))
             }
         }
-        .onChange(of: session.devices.count) { before, now in if step == .pair, now > before { go(.done) } }
+        .onChange(of: session.devices.count) { before, now in if step == .pair, now > before { go(.voice) } }
     }
 
     private func go(_ next: Step) {
@@ -68,13 +70,20 @@ struct SetupWizard: View {
         case .reach:
             title("Where will you use it?", "You can change this later under Setup in the Sanjaya menu.") { EmptyView() }
             VStack(spacing: 12) {
-                choice(.home, "Home Wi-Fi only", "Nothing else to install. The phone must be on the same network as this Mac.", "wifi")
-                choice(.anywhere, "Anywhere, with Tailscale", "A free private network between your own devices. Works away from home too.", "globe")
+                ChoiceCard(
+                    "Home Wi-Fi only", "Nothing else to install. The phone must be on the same network as this Mac.", "wifi",
+                    isChosen: reach == .home) { reach = .home }
+                ChoiceCard(
+                    "Anywhere, with Tailscale", "A free private network between your own devices. Works away from home too.", "globe",
+                    isChosen: reach == .anywhere) { reach = .anywhere }
                 if reach == .anywhere { tailscaleSteps }
             }
             .padding(.top, 20)
         case .pair:
             PairingCode(session: session)
+        case .voice:
+            title("Do you want to use your voice?", "It is optional. You can change this later under Voice in the Sanjaya menu.") { EmptyView() }
+            VoiceSetup(session: session, hasSkyfall: hasSkyfall).padding(.top, 20)
         case .done:
             title("You're all set", "Open Sanjaya on your phone whenever you need this Mac.") {
                 Image(systemName: "checkmark.circle.fill").font(.system(size: 72)).foregroundStyle(.green)
@@ -98,6 +107,7 @@ struct SetupWizard: View {
             .accessibilityLabel("Step \(step.rawValue + 1) of \(Step.allCases.count)")
             Spacer()
             if step == .pair { Button("Back") { go(.reach) } }
+            if step == .voice { Button("Back") { go(.pair) } }
             switch step {
             case .welcome: next("Set Up") { go(InputInjector.isAllowed ? .see : .control) }
             case .control, .see: EmptyView()
@@ -107,7 +117,8 @@ struct SetupWizard: View {
                     go(.pair)
                 }
                 .disabled(reach == .anywhere && tailscale != .on)
-            case .pair: if !session.devices.isEmpty { next("Skip") { go(.done) } }
+            case .pair: if !session.devices.isEmpty { next("Skip") { go(.voice) } }
+            case .voice: next("Continue") { go(.done) }.disabled(session.voice.isOn && !hasSkyfall)
             case .done: next("Finish", action: finish)
             }
         }
@@ -160,26 +171,6 @@ struct SetupWizard: View {
         .padding(.top, 28)
     }
 
-    private func choice(_ value: Reach, _ name: String, _ detail: String, _ symbol: String) -> some View {
-        Button { withAnimation(.snappy) { reach = value } } label: {
-            HStack(spacing: 14) {
-                Image(systemName: symbol).font(.title2).foregroundStyle(.tint).frame(width: 30)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(name).font(.headline)
-                    Text(detail).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                }
-                Spacer()
-                Image(systemName: reach == value ? "checkmark.circle.fill" : "circle")
-                    .foregroundStyle(reach == value ? AnyShapeStyle(.tint) : AnyShapeStyle(.tertiary)).font(.title3)
-            }
-            .padding(14)
-            .contentShape(.rect)
-            .background(.quaternary.opacity(reach == value ? 0.7 : 0.3), in: .rect(cornerRadius: 12))
-        }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(reach == value ? .isSelected : [])
-    }
-
     private var tailscaleSteps: some View {
         HStack(alignment: .top, spacing: 16) {
             VStack(alignment: .leading, spacing: 8) {
@@ -210,5 +201,40 @@ struct SetupWizard: View {
         }
         .font(.callout)
         .padding(.horizontal, 6)
+    }
+}
+
+/// One of a few answers, of which one is chosen.
+struct ChoiceCard: View {
+    private let name, detail, symbol: String
+    private let isChosen: Bool
+    private let choose: () -> Void
+
+    init(_ name: String, _ detail: String, _ symbol: String, isChosen: Bool, choose: @escaping () -> Void) {
+        self.name = name
+        self.detail = detail
+        self.symbol = symbol
+        self.isChosen = isChosen
+        self.choose = choose
+    }
+
+    var body: some View {
+        Button { withAnimation(.snappy) { choose() } } label: {
+            HStack(spacing: 14) {
+                Image(systemName: symbol).font(.title2).foregroundStyle(.tint).frame(width: 30)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(name).font(.headline)
+                    Text(detail).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer()
+                Image(systemName: isChosen ? "checkmark.circle.fill" : "circle")
+                    .foregroundStyle(isChosen ? AnyShapeStyle(.tint) : AnyShapeStyle(.tertiary)).font(.title3)
+            }
+            .padding(14)
+            .contentShape(.rect)
+            .background(.quaternary.opacity(isChosen ? 0.7 : 0.3), in: .rect(cornerRadius: 12))
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(isChosen ? .isSelected : [])
     }
 }

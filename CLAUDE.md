@@ -11,6 +11,7 @@ A Mac host streams its screen to an iPhone or iPad, which is also its keyboard a
 | `make -j2 build` | Both apps, side by side. Also `make build-host`, `make build-client` |
 | `make install-host` | Copies the Mac app to `~/Applications`, so its permissions outlive the build folder |
 | `bash Tools/install-phone.sh` | Builds, signs and installs the phone app. The script says what it needs |
+| `bash Tools/get-translation.sh` | The Mac's Hindi and Telugu, into `build/translate`. Optional |
 | `make codec-spike` | H.264 against HEVC on drawn frames, about 45 s. Run it with nothing else busy |
 | `RECORD_FRAMES=1 make test` | Records the frames in `Tests/VideoTests/Recorded` again |
 
@@ -27,7 +28,8 @@ Mac's screen for up to a minute, so check that nobody is using it.
 - Check the SDK headers or Apple's current docs before using ScreenCaptureKit, VideoToolbox, Network.framework or a fold
   API. Do not rely on memory for signatures or availability.
 - Never log keystrokes, typed text or the Mac password, at any level.
-- No third-party dependencies without asking. TinyASR on the phone is the only one so far.
+- No third-party dependencies without asking. TinyASR on the phone, and CTranslate2, sentencepiece and the IndicTrans2
+  model in the Mac's translation helper, are the only ones so far.
 - Private APIs only behind `SANJAYA_PRIVATE_API`. No analytics, no crash SDKs, no network calls except to the paired device.
 - Names, icons and layout are our own, not copies of taco's.
 - Test everything in `SanjayaKit` that runs without hardware.

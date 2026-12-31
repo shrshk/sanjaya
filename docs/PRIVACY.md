@@ -11,7 +11,7 @@ Sanjaya has no accounts, no servers, no analytics, no ads and no crash reporting
 | Text you paste with the paste button | Your Mac, encrypted. The clipboard is read only when you tap that button | Never |
 | Names and icons of the Mac's open apps | Your paired device, for the bar along the fold | Until the session ends |
 | Your voice, while you hold the microphone key | Nowhere. Apple's recognition (English) or TinyASR (Hindi, Telugu) turns it into text, both on the phone | Never |
-| The text of what you said | Your Mac, encrypted, and there to Skyfall if it is open | Not by Sanjaya. Skyfall keeps its own history, which its settings can turn off |
+| The text of what you said, if you turned voice on | Your Mac, encrypted, and there to Skyfall if it is open. Hindi and Telugu are turned into English on that Mac first, without the internet | Not by Sanjaya. Skyfall keeps its own history, which its settings can turn off |
 | The camera's picture | Nowhere. It is only used to find the pairing code | Never |
 | Face ID | Nowhere. iOS only says whether it was you | Never |
 

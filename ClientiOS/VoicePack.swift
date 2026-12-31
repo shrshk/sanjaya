@@ -13,6 +13,11 @@ actor VoicePack {
 
     isolated deinit { tinyasr_free(models) }
 
+    func unload() {
+        tinyasr_free(models)
+        models = nil
+    }
+
     /// Takes a moment, so it is done while the person talks.
     func load(_ language: String) throws {
         guard self.language != language || models == nil else { return }

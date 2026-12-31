@@ -2,6 +2,31 @@
 
 Newest first within a phase. The plan is `PLAN.md`; this file wins where they differ.
 
+## Voice is a choice, and other languages become English first, 2026-12-31
+
+- **Voice is off until chosen on the Mac**, each language but English is one more choice, and the Mac refuses what was not
+  chosen. English loads nothing of ours. TinyASR leaves the phone's memory when the language goes back to English.
+- **Understanding comes from a model, not from lists of phrases.** Skyfall was right on 20 of 20 English commands, so other
+  languages are turned into English for it. The same 20 commands through its model, deciding only:
+
+  | Commands in | As they were said | English first |
+  |---|---|---|
+  | Hindi | 16 | 19 |
+  | Hindi with English words | 17 | 19 |
+  | Telugu | 14 | 18 |
+  | Telugu with English words | 18 | 18 |
+
+- **IndicTrans2 (200M, 8-bit) for both languages.** On an M2 with 8 GB: 49 ms for a command, 88 ms at worst of 121, 309 MB while
+  loaded, 0.2 to 0.9 s to load, which happens while the person still talks. Apple's translator took 0.3 to 0.4 s for Hindi
+  and has no Telugu. Apple's language model and Gemma 3 1B turned "do not" into "do".
+- **A search over more candidates (beam 4) is twice as slow and no better**: 74 of 80 right, the same as beam 1.
+- **It loses the "not" of some Telugu verbs**, 3 of 30 negative commands in both languages. `TranslatedRequest.keepsNot` looks for
+  a "not" in what was said, and without one in the English nothing is done and the phone says so. It is the one place
+  that knows words of a language, and it can only stop a request.
+- **The model runs in a program of its own**, so it can neither crash a session nor stay in memory. `Tools/Translate` also shrinks
+  the published model from 847 to 214 MB; all 121 answers stayed the same.
+- All of this was typed text. No person has tried it by voice yet.
+
 ## Hindi and Telugu, 2026-12-31
 
 - **TinyASR writes them down on the phone.** It is the first third-party code in the app: Apache 2.0, no dependencies of its
@@ -9,7 +34,7 @@ Newest first within a phase. The plan is `PLAN.md`; this file wins where they di
 - **It needs 0.3 s of silence around the words and the app names as hints.** Without them it missed one of eight spoken
   samples and wrote "North's" for "Notes". The samples were macOS voices, not people.
 - **Sanjaya only takes the greeting off.** With "Hey Sanjaya" in front, Skyfall's rules miss "close Notes". Everything else
-  goes to Skyfall as it was said. For a day Sanjaya also turned "notes close karo" into "close Notes"; that belongs in
+  is left as it was said. For a day Sanjaya also turned "notes close karo" into "close Notes"; that belongs in
   Skyfall's own word lists, where everybody gets it.
 
 ## The Mac app crashed in a long session, 2026-12-31

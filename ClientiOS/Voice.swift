@@ -15,6 +15,15 @@ final class Voice {
     enum Language: String, CaseIterable {
         case english = "en", hindi = "hi", telugu = "te"
 
+        /// What the Mac turns into English. Nil for English itself.
+        var spoken: SpokenLanguage? {
+            switch self {
+            case .english: nil
+            case .hindi: .hindi
+            case .telugu: .telugu
+            }
+        }
+
         var name: String {
             switch self {
             case .english: "English"
@@ -24,18 +33,39 @@ final class Voice {
         }
     }
 
-    var language = Language(rawValue: UserDefaults.standard.string(forKey: "voiceLanguage") ?? "") ?? .english {
-        didSet { UserDefaults.standard.set(language.rawValue, forKey: "voiceLanguage") }
+    /// English, and what was turned on at the Mac.
+    private(set) var languages = [Language.english]
+    private var chosen = Language(rawValue: UserDefaults.standard.string(forKey: "voiceLanguage") ?? "") ?? .english
+    var language: Language {
+        get { languages.contains(chosen) ? chosen : .english }
+        set {
+            chosen = newValue
+            UserDefaults.standard.set(newValue.rawValue, forKey: "voiceLanguage")
+            letGo()
+        }
     }
+
+    func offer(_ offered: Set<SpokenLanguage>) {
+        #if TINYASR
+        languages = Language.allCases.filter { $0.spoken.map(offered.contains) ?? true }
+        #endif
+        letGo()
+    }
+
+    /// English uses Apple's recognition, so TinyASR leaves the memory.
+    private func letGo() {
+        #if TINYASR
+        if language == .english { Task { [pack] in await pack.unload() } }
+        #endif
+    }
+
     #if TINYASR
-    static let languages = Language.allCases
     @ObservationIgnored private let pack = VoicePack(folder: Bundle.main.bundleURL.appending(path: "VoicePacks"))
-    #else
-    static let languages = [Language.english]
     #endif
 
     private(set) var stage = Stage.off
     private(set) var text = ""
+    @ObservationIgnored private var english = ""
     @ObservationIgnored private var isHeld = false
     /// A turn that was cancelled may still be ending when the next one starts.
     @ObservationIgnored private var turn = 0
@@ -48,6 +78,7 @@ final class Voice {
         cancel()
         isHeld = true
         text = ""
+        english = ""
         stage = .preparing
         let turn = turn
         let microphone = Microphone()
@@ -88,10 +119,14 @@ final class Voice {
         Task { await microphone.stop() }
     }
 
+    /// The Mac's English for what was said.
+    func understood(_ english: String) { if stage == .sending { self.english = english } }
+
     func answered(_ result: RequestResult) {
         guard stage == .sending else { return }
         switch result {
-        case .taken: note("Sent to Skyfall", turn)
+        case .taken: note(english.isEmpty ? "Sent to Skyfall" : "Sent: \(english)", turn)
+        case .unsure: note(english.isEmpty ? "Not sure what you meant. Say it another way." : "Not sure you meant “\(english)”. Say it another way.", turn)
         case .notRunning: note("Skyfall is not open on the Mac", turn)
         case .refused: note("Skyfall did not take it. Try again.", turn)
         }

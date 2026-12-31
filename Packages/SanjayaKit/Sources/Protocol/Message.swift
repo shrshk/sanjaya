@@ -38,8 +38,14 @@ public enum Message: Equatable, Sendable {
     /// Something the user asked for in words, for the assistant on the host.
     case request(String)
     case requestResult(RequestResult)
-    /// Whether the host has the assistant that requests need. Without one the client offers no voice.
-    case assistant(isInstalled: Bool)
+    /// Somebody began to talk in this language, so the host can get ready.
+    case talking(SpokenLanguage)
+    /// A request in a language other than English, which the host turns into English first.
+    case spoken(SpokenLanguage, String)
+    /// The English the host made of it.
+    case understood(String)
+    /// Whether the client may offer voice, and in which languages. Without it the client offers none.
+    case assistant(VoiceOffer)
 }
 
 public enum Role: UInt8, Sendable { case host, client }
@@ -48,8 +54,9 @@ public enum KeyframeReason: UInt8, Sendable { case start, decodeError, reconnect
 public enum KeyState: UInt8, Sendable { case up, down, repeated }
 public enum MouseButton: UInt8, Sendable { case left, right, middle }
 public enum TextSize: UInt8, Sendable, CaseIterable { case normal, large, larger }
-/// What became of a request: the assistant has it, is not open, or did not take it.
-public enum RequestResult: UInt8, Sendable, CaseIterable { case taken, notRunning, refused }
+/// What became of a request: the assistant has it, is not open, did not take it, or the host is not sure what was meant.
+public enum RequestResult: UInt8, Sendable, CaseIterable { case taken, notRunning, refused, unsure }
+public enum SpokenLanguage: UInt8, Sendable, CaseIterable { case hindi, telugu }
 public enum ScrollPhase: UInt8, Sendable { case began, changed, ended, cancelled }
 
 public struct VideoConfig: Equatable, Sendable {
@@ -159,8 +166,8 @@ public struct Header: Equatable, Sendable {
 private enum Kind: UInt8 {
     case hello = 0x01, bye, ping, pong
     case videoConfig = 0x10, videoFrame, keyframeRequest, pictureSpace, frameArrived
-    case key = 0x20, pointerMove, button, scroll, text, pointerTo, bringForward, textSize, showAllApps, request
-    case cursorShape = 0x30, cursorPlace, textFocused, apps, appIcon, addresses, requestResult, assistant
+    case key = 0x20, pointerMove, button, scroll, text, pointerTo, bringForward, textSize, showAllApps, request, talking, spoken
+    case cursorShape = 0x30, cursorPlace, textFocused, apps, appIcon, addresses, requestResult, assistant, understood
     case pair = 0x40, paired
 }
 
@@ -240,12 +247,22 @@ extension Message {
         case .request(let text):
             kind = .request
             w.data.append(Data(text.shortened(toBytes: Self.longestText).utf8))
+        case .talking(let language):
+            kind = .talking
+            w.integer(language.rawValue)
+        case .spoken(let language, let text):
+            kind = .spoken
+            w.integer(language.rawValue)
+            w.data.append(Data(text.shortened(toBytes: Self.longestText).utf8))
+        case .understood(let text):
+            kind = .understood
+            w.data.append(Data(text.shortened(toBytes: Self.longestText).utf8))
         case .requestResult(let result):
             kind = .requestResult
             w.integer(result.rawValue)
-        case .assistant(let isInstalled):
+        case .assistant(let offer):
             kind = .assistant
-            w.integer(UInt8(isInstalled ? 1 : 0))
+            w.integer(offer.bits)
         case .pair(let code):
             kind = .pair
             w.data.append(code.prefix(64))
@@ -345,7 +362,14 @@ extension Message {
             guard payload.count <= Self.longestText else { throw WireError.tooLong }
             self = .request(try r.string(payload.count))
         case .requestResult: self = .requestResult(try r.value())
-        case .assistant: self = .assistant(isInstalled: try r.integer(UInt8.self) == 1)
+        case .talking: self = .talking(try r.value())
+        case .spoken:
+            guard payload.count <= Self.longestText + 1 else { throw WireError.tooLong }
+            self = .spoken(try r.value(), try r.string(payload.count - 1))
+        case .understood:
+            guard payload.count <= Self.longestText else { throw WireError.tooLong }
+            self = .understood(try r.string(payload.count))
+        case .assistant: self = .assistant(VoiceOffer(bits: try r.integer()))
         case .pair: self = .pair(code: r.rest())
         case .paired: self = .paired
         case .pictureSpace: self = .pictureSpace(width: try r.integer(), height: try r.integer())

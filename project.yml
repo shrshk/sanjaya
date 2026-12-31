@@ -21,6 +21,11 @@ targets:
       - Tools/Loopback
       - Tools/PairingCheck
       - Tools/InputCheck
+      # From Tools/get-translation.sh, for requests in Hindi and Telugu.
+      - path: build/translate/Translate
+        type: folder
+        buildPhase: resources
+        optional: true
     settings:
       base:
         PRODUCT_NAME: Sanjaya Host

@@ -11,12 +11,10 @@ keep working without it.
    memory, its speed and how often it does the right thing.
 2. **Hold to talk, in English.** Built, being tried out. Apple's speech recognition on the phone; only the text goes to the
    Mac, which types it in Skyfall's own field.
-3. **Telugu and Hindi.** Built, being tried out, with Telegram's
-   [TinyASR](https://huggingface.co/TelegramMessenger/TinyASR) on the phone. Skyfall gets the words as they
-   were said, without "Hey Sanjaya".
+3. **Telugu and Hindi.** Built, not tried by a person yet. [TinyASR](https://huggingface.co/TelegramMessenger/TinyASR) writes
+   them down on the phone, and IndicTrans2 turns them into English on the Mac. `DECISIONS.md` has the numbers.
    - Test real commands, and sentences that mix in English words and app names.
-   - Skyfall's model understands typed Telugu and Hindi, so nothing needs translating first (below). Offer Skyfall
-     word lists for both, for app names, opening and closing, and risky words.
+   - Skyfall may get word lists for both languages from us as well, for people who use it without Sanjaya.
 
 Not planned: approving risky steps from the phone. Skyfall's Confirm button takes only a click from real hardware, and our
 own version of Skyfall is too much work.

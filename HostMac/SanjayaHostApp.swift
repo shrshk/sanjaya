@@ -103,6 +103,7 @@ struct HostMenu: View {
             Button("Setup…") { host.showSetup() }
         }
         Button("Pair a Phone…") { host.showPairing() }
+        VoiceMenu(session: host.session)
         if !host.session.devices.isEmpty {
             Menu("Paired Devices") {
                 ForEach(host.session.devices) { device in

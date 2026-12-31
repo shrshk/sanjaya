@@ -45,10 +45,13 @@ On a narrow screen, like a closed iPhone Duo, the keys are laid out like a phone
 The bar along the fold shows the Mac's open apps. Tap one to bring it forward. The grid button beside them
 opens the Mac's view of all apps.
 
-**Voice is optional.** It needs [Skyfall](https://github.com/PycKamil/skyfall), a separate app, open on the Mac. Nothing else in
-Sanjaya does. Hold the microphone key, say what you want in English, Hindi or Telugu, and let go: Skyfall gets your words and
-does it. Slide away before letting go to throw them away. The ⋯ menu has the language. Without Skyfall on the Mac the
-microphone does not show; after installing it, connect again.
+**Voice is optional and off at first.** Turn it on in the Mac's setup, or later under Voice in its Sanjaya menu. It needs
+[Skyfall](https://github.com/PycKamil/skyfall), a separate app, open on the Mac. Nothing else in Sanjaya does. Hold the
+microphone key, say what you want, and let go: Skyfall gets your words and does it. Slide away before letting go to throw them
+away.
+
+English needs nothing more. Hindi and Telugu are extra choices beside it: the Mac turns them into English first, with a model that is
+in memory only while you talk and for two minutes after. The phone shows the English. The phone's ⋯ menu has the language.
 
 **Text size** in the ⋯ menu makes everything on the Mac larger while the phone is connected, by switching the Mac's display to
 one of its own smaller sizes. The size and the windows on the desktop in view go back when the session ends.
@@ -56,7 +59,8 @@ one of its own smaller sizes. The size and the windows on the desktop in view go
 ## Build
 
 You need Xcode 27.1 or later and [XcodeGen](https://github.com/yonaskolb/XcodeGen) (`brew install xcodegen`). The phone app also needs
-[Rust](https://rustup.rs), for the Hindi and Telugu voice packs.
+[Rust](https://rustup.rs), for the Hindi and Telugu voice packs. For those two languages, also run
+`bash Tools/get-translation.sh` before building the Mac app. It needs `brew install cmake ninja` and downloads about 900 MB once.
 
 ```sh
 make test
@@ -78,4 +82,6 @@ The Mac app needs macOS 26, the phone app iOS 26. The fold layout needs iOS 27.1
 - [Protocol](docs/PROTOCOL.md): the wire format
 
 MIT licensed. The phone app includes [TinyASR](https://github.com/dkaraush/tinyasr) (Apache 2.0) for Hindi and Telugu, and
-[Silero VAD](https://github.com/snakers4/silero-vad) (MIT).
+[Silero VAD](https://github.com/snakers4/silero-vad) (MIT). With those languages, the Mac app includes
+[IndicTrans2](https://github.com/AI4Bharat/IndicTrans2) (MIT), [CTranslate2](https://github.com/OpenNMT/CTranslate2) (MIT) and
+[sentencepiece](https://github.com/google/sentencepiece) (Apache 2.0).

@@ -16,6 +16,14 @@ final class HostSession {
     private(set) var problem: String?
     private(set) var offer: PairingOffer?
     private(set) var port: UInt16?
+    /// What was chosen in the setup or the menu.
+    var voice = VoiceOffer(bits: UInt8(truncatingIfNeeded: UserDefaults.standard.integer(forKey: "voice"))) {
+        didSet {
+            guard voice != oldValue else { return }
+            UserDefaults.standard.set(Int(voice.bits), forKey: "voice")
+            offerVoice()
+        }
+    }
 
     @ObservationIgnored let name = Host.current().localizedName ?? "Mac"
     @ObservationIgnored private let stream: ScreenStream
@@ -32,6 +40,8 @@ final class HostSession {
     @ObservationIgnored private let requests = SkyfallRequests()
     private let gate = OSAllocatedUnfairLock<FrameGate?>(initialState: nil)
     private let more = SharedCallback()
+    /// What the phone may use now. Checked here too, because the choice is made on this Mac.
+    private let allowed = OSAllocatedUnfairLock(initialState: VoiceOffer())
     @ObservationIgnored private let log = Logger(subsystem: "com.shrshk.sanjaya", category: "session")
     private static let devicesKey = "pairedDevices"
 
@@ -79,6 +89,7 @@ final class HostSession {
         let requests = requests
         let gate = gate
         let more = more
+        let allowed = allowed
         events.listening = { port in Task { @MainActor in self.port = port } }
         events.failed = { reason in
             Task { @MainActor in
@@ -111,7 +122,16 @@ final class HostSession {
             case .bringForward(let app): Task { @MainActor in AppWatcher.bringForward(app) }
             case .showAllApps: Task { @MainActor in AppWatcher.showAll() }
             case .request(let text):
+                guard allowed.withLock({ $0.isOn }) else { return self.refuse() }
                 requests.take(text) { result in Task { @MainActor in self.link?.send(.requestResult(result)) } }
+            case .talking(let language): if allowed.withLock({ $0.languages.contains(language) }) { requests.getReady() }
+            case .spoken(let language, let text):
+                guard allowed.withLock({ $0.languages.contains(language) }) else { return self.refuse() }
+                requests.take(text, in: language) { english in
+                    Task { @MainActor in self.link?.send(.understood(english)) }
+                } answer: { result in
+                    Task { @MainActor in self.link?.send(.requestResult(result)) }
+                }
             case .textSize(let size): Task { @MainActor in self.sizer.set(size) }
             default:
                 injector.take(message)
@@ -136,7 +156,7 @@ final class HostSession {
         focus.start(link)
         // They may have changed since the phone was paired, for example because Tailscale is new here.
         link.send(.addresses(Reach.addresses))
-        link.send(.assistant(isInstalled: SkyfallRequests.isInstalled))
+        offerVoice()
         if awake == nil {
             // Keeps the display on, because this Mac may lock as soon as it goes dark.
             awake = ProcessInfo.processInfo.beginActivity(
@@ -149,6 +169,17 @@ final class HostSession {
         let more = more
         stream.onOutput = { ready in more.set(ready) }
         stream.start(gate: video.gate) { video.send($0) }
+    }
+
+    private func offerVoice() {
+        let offer = voice.possible(hasAssistant: SkyfallRequests.isInstalled, canTranslate: SkyfallRequests.canTranslate)
+        allowed.withLock { $0 = offer }
+        if offer.languages.isEmpty { requests.letGo() }
+        link?.send(.assistant(offer))
+    }
+
+    nonisolated private func refuse() {
+        Task { @MainActor in self.link?.send(.requestResult(.refused)) }
     }
 
     private func fit(width: Int, height: Int) {
