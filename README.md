@@ -8,7 +8,7 @@ Mac keys light up when there is something to type into, and fade when you point.
 Sanjaya, in the Mahabharata, is given the sight to describe a far-off battlefield to a king who stays in his palace.
 He is also the king's charioteer, so the eye in the logo has a chariot's wheel in it and a chariot's flag above it.
 
-**0.1 is a preview for developers.** You build both apps yourself with Xcode. It has been used on one iPhone and one Mac so far, and
+**This is a preview for developers.** You build both apps yourself with Xcode. It has been used on one iPhone and one Mac so far, and
 nobody outside the project has reviewed its security yet. It gives full control of a Mac, so try it on one you can afford to.
 
 - **No accounts, servers or analytics.** The phone talks to the Mac directly, on the local network or over your own

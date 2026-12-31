@@ -39,7 +39,7 @@ targets:
     info:
       path: build/HostMac-Info.plist
       properties:
-        CFBundleShortVersionString: "0.1"
+        CFBundleShortVersionString: "0.1.1"
         CFBundleVersion: "1"
         LSUIElement: true
         NSLocalNetworkUsageDescription: Your paired phone finds this Mac on your network.
@@ -70,7 +70,7 @@ targets:
     info:
       path: build/ClientiOS-Info.plist
       properties:
-        CFBundleShortVersionString: "0.1"
+        CFBundleShortVersionString: "0.1.1"
         CFBundleVersion: "1"
         UILaunchScreen: {}
         # The pairing code is a link, so the Camera app can open it.
